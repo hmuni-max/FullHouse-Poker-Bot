@@ -10,7 +10,7 @@ from bots.base import baseline, equity
 from bots.legacy import fast
 from bots.model import record
 from bots.ranges import AGGRESSOR, line, track
-from bots.solver import decide, use_legacy
+from bots.v3 import decide, use_legacy
 from cfr.core import choose
 from cfr.history import PATH
 from cfr.holdem import ROOT, classify
@@ -163,3 +163,4 @@ if __name__ == "__main__":
             ("full-change", x[3] - x[2]),
         ):
             writer.writerow((name, "paired", *report(y)))
+

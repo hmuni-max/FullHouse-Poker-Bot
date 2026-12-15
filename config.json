@@ -264,5 +264,57 @@
         1.0
       ]
     ]
+  },
+  "conditioning": {
+    "pseudo": 40,
+    "bins": [
+      0.55,
+      1.25
+    ],
+    "open_rates": [
+      0.48,
+      0.34,
+      0.36,
+      0.4
+    ],
+    "three_rates": [
+      0.17,
+      0.16,
+      0.16,
+      0.18
+    ],
+    "size_sensitivity": 0.18,
+    "overbet": 2,
+    "spread": 0.1,
+    "loose": 0.72,
+    "rare": 0.25,
+    "open_floor": 0.48,
+    "push": 0.55,
+    "bet_value": 0.68,
+    "pressure_margin": 0.075
+  },
+  "arena": {
+    "epochs": 2,
+    "workers": 2,
+    "steps": 32000,
+    "seed": 330000000,
+    "prior": 30,
+    "attack": 0.45,
+    "update": 0.12
+  },
+  "v4": {
+    "dev": 340000000,
+    "dev_pilot": 341000000,
+    "dev_n": 4000,
+    "seed": 350000000,
+    "pilot": 360000000,
+    "adaptive_seed": 370000000,
+    "probe_seed": 380000000,
+    "probe_train": 390000000,
+    "duel_seed": 400000000,
+    "pilot_seed": 410000000,
+    "selection_seed": 420000000,
+    "test_seed": 430000000,
+    "online_seed": 460000000
   }
 }

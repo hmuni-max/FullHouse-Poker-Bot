@@ -11,7 +11,7 @@ from bots.base import baseline
 from bots.legacy import IT, WORLDS, resolve, worlds
 from bots.model import adjust, record
 from bots.ranges import AGGRESSOR, line, track
-from bots.solver import decide, use_legacy
+from bots.v3 import decide, use_legacy
 from cfr.core import choose, policy
 from cfr.history import PATH
 from cfr.holdem import ROOT, classify, key
@@ -208,3 +208,4 @@ def run() -> None:
 
 if __name__ == "__main__":
     run()
+

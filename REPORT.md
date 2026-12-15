@@ -1,52 +1,44 @@
-# Third evaluation • richer public histories
+# Fourth evaluation • conditioning on opponent raises
 
-**The full bot won all seven matchups. The new blueprint generalised worse on its own.** Adding history improved the full bot’s result against always-call by 86.00 bb/100. Against both new adaptive opponents the paired intervals for the full bot included zero. I found no evidence of lower exploitability.
+**The new default reversed the previous exploit.** After a separate calibration pilot, the previous bot lost 93.33 bb/100 to style 5. The new default won 104.87 [97.60, 112.15] on the same deals. When both bots started with empty statistics in a separate online test, the new default gained 90.64 [79.93, 101.35] over its predecessor.
 
-## Held-out matches
+I retained the third release’s history checkpoint and replaced its frequent-raiser fallback. Adversarial training produced a separate checkpoint. I left that checkpoint optional after its standalone losses and response tests. The default was selected using these diagnostics, so additional independent tests are warranted.
 
-Results in net bb/100. Brackets give marginal 95% confidence intervals. The old full policy is the second release. Both versions played the same deals, and changes use unrounded within-deal or within-session differences.
+## Main ladder
 
-| Opponent | Old full | New full [95% CI] | Change [95% CI] |
-|---|---:|---:|---:|
-| Random | 685.09 | 685.09 [667.79, 702.39] | 0.00 [0, 0] |
-| Always-call | 1779.53 | 1865.53 [1849.22, 1881.84] | 86.00 [78.95, 93.04] |
-| Always-raise | 722.73 | 722.73 [702.83, 742.63] | 0.00 [0, 0] |
-| Tight-aggressive | 61.11 | 60.97 [55.76, 66.19] | −0.13 [−2.26, 1.99] |
-| Equity | 213.39 | 213.66 [204.14, 223.18] | 0.28 [−4.40, 4.95] |
-| Frequency tracker | 164.36 | 165.20 [156.97, 173.44] | 0.85 [−3.87, 5.57] |
-| UCB bandit | 111.89 | 113.35 [104.88, 121.82] | 1.46 [−6.47, 9.40] |
+Net bb/100, with 95% intervals for the default and its paired gain. All three columns use full solvers and opponent models. “Experimental” uses the same new range model with the adversarial checkpoint.
 
-The frequent-raiser gate selected the first release on every random and always-raise pair, giving identical scores. It never selected that path in the other five matchups.
-
-| Opponent | Old blueprint | New blueprint | New range policy + solve | New full |
+| Opponent | Previous | Default [95% CI] | Paired gain [95% CI] | Experimental |
 |---|---:|---:|---:|---:|
-| Random | 610.17 | 587.98 | 387.39 | 685.09 |
-| Always-call | 498.85 | 505.55 | 1357.13 | 1865.53 |
-| Always-raise | 391.96 | 409.18 | 433.36 | 722.73 |
-| Tight-aggressive | −88.88 | −96.27 | 18.78 | 60.97 |
-| Equity | −38.95 | −95.86 | 74.42 | 213.66 |
-| Frequency tracker | −86.21 | −142.20 | 81.74 | 165.20 |
-| UCB bandit | −78.42 | −100.90 | 64.61 | 113.35 |
+| Random | 690.04 | 807.64 [792.17, 823.12] | 117.61 [97.01, 138.20] | 808.42 |
+| Always-call | 1856.17 | 1856.05 [1839.84, 1872.25] | −0.12 [−2.32, 2.08] | 1877.17 |
+| Always-raise | 719.92 | 1121.33 [1101.27, 1141.40] | 401.41 [382.85, 419.97] | 1125.91 |
+| TAG | 55.59 | 56.13 [50.65, 61.61] | 0.54 [−2.01, 3.09] | 55.46 |
+| Equity | 217.06 | 223.59 [213.98, 233.20] | 6.53 [1.82, 11.24] | 224.33 |
+| Frequency tracker | 167.24 | 166.57 [158.60, 174.54] | −0.67 [−4.43, 3.09] | 163.99 |
+| UCB bandit | 100.67 | 105.93 [98.82, 113.05] | 5.26 [−2.67, 13.19] | 100.81 |
 
-The raw blueprint lost 55.99 [−65.90, −46.07] relative to its predecessor against the tracker and 22.48 [−32.03, −12.93] against the bandit. A separate [direct duel](duel.csv) gave the new blueprint +0.41 [−13.06, 13.88] over 100,000 pairs. The unassisted checkpoint has no demonstrated overall advantage. Full intervals are in `generalisation.csv`.
+The clear gains were against random and always-raise. The smaller equity gain also excluded zero before correction for multiple comparisons. Neither adaptive matchup established improvement. See [all 84 rows](arena-ladder.csv) for both blueprints, the solver comparison and paired differences. The CSV calls the default `range-only`, the previous full bot `v3-full` and the experimental bot `v4-full`.
 
-## Training and evaluation design
+## What changed
 
-- Four workers completed five epochs of 160,000 external-sampling iterations, each iteration traversing for both players. The previous average initialized regrets and supplied 25 effective prior visits per supported row. Public history distinguishes limped, singly raised and reraised pots, preflop aggressor, previous-street aggressor and repeated current-street raises. Training visited 22,524 rows versus 7,107 previously. The abstraction still merges histories, including earlier postflop streets. There was one retraining seed schedule. Additional training, initialization and history changes are confounded.
-- The new policy supplies root and within-street response priors. Next-street leaf estimates and the high-raise fallback retain the original checkpoint. Fixed-work settings stayed unchanged. A run with history_blueprint=False selects the second release.
-- The main evaluation used seven opponents × five variants × 100,000 duplicate pairs, or 7 million scored hands. Static opponents used fresh seeds beginning at 200,000,000 and frozen 2,000-hand pilots beginning at 210,000,000. Static intervals use the pair mean as one observation.
-- The two previously unseen opponents were implemented after the checkpoint was trained. The tracker adjusts bluffing, calls and value thresholds to smoothed public frequencies. The bandit uses UCB to select among four styles from its own bounded pair returns. Both players update after each complete pair. Each policy starts from zero observations in 200 independent sessions of 500 pairs per opponent, with separate seed blocks beginning at 220,000,000. Intervals use 1.96 standard errors across session means. Pairing matches deals and initial conditions, and each policy induces its own subsequent learning trajectory.
-- In an exploratory [early versus late comparison](dynamics.csv), the new full bot gained 46.65 [19.70, 73.60] against the tracker and 44.08 [22.02, 66.14] against the bandit comparing the last and first 100 pairs of each session. Both sides learned, so this does not isolate the cause. Intervals exclude training-seed uncertainty and have no multiple-comparison correction.
+The live bot maintains separate opportunities for an opening bet and a re-raise on each street. It records size relative to the pot after calling, counts three size bands, and separately measures overbets beyond twice the pot. Rates are shrunk toward defaults using 40 prior observations. The frequencies, latest observed sizing and raise order adjust the likely preflop strength bands and weights of compatible postflop samples. The same solver runs against all opponents. Preflop decisions and the final exploit adjustment also use those statistics. Gains therefore measure the combined policy change. The 0.18 probability-transfer cap applies only to the final adjustment.
 
-## Exploitability checks
+Two rounds of adversarial self-play ran 256,000 external-sampling iterations. Each round trained two responding policies against a frozen champion. Two counterstrategies then trained against a behavioral mixture of the champion and the accumulated responses. Each round moved the champion 12% toward the averaged counterstrategy. The experiment targets the abstract blueprint, so the attacker never trains directly against the live range model.
 
-Positive figures here are winnings **for the responding opponent**. A profitable, implementable response shows a weakness. These estimates do not provide an upper bound on true best-response value.
+The candidate blueprint lost **29.90 bb/100** [15.94, 43.85] to the previous blueprint in a direct 100,000-pair duel. It also performed worse on its own against both adaptive opponents. With solving and modelling enabled it gained 21.13 [16.39, 25.86] over the default against always-call but lost 2.78 [0.85, 4.71] against style 5. Use `Bot(adversarial=True)` to reproduce the experiment.
 
-1. **Correction.** The first release’s Hold’em probe scored the fixed player’s accumulated average by mistake. I corrected the legacy diagnostic and built [new response tests](probes.csv) with responder-only strategy accumulation. Two 100,000-iteration responses per checkpoint were each scored on 100,000 new pairs against both blueprints. Responders averaged −37.88 [−50.76, −25.01] against the old target and −63.77 [−76.24, −51.31] against the new one. The probes were weak. Negative returns cannot establish safety.
-2. **Restricted response search.** I selected among TAG, equity and eight parameterized betting policies on 4,000 pairs per candidate and target. I scored the selected responses on 100,000 disjoint pairs per target. TAG earned 90.90 [81.55, 100.24] against the old blueprint. Equity earned 101.06 [88.49, 113.62] against the new one. The change of +10.16 [−4.71, 25.03] is inconclusive.
-3. **Full-policy weakness.** Style 5 earned 86.81 [77.06, 96.56] against both full bots. In its pilot it raised in 550 of 1,669 preflop opportunities, triggering the same fallback. It opens at 50% estimated equity, reraises at 68% and uses 40%-pot sizing. The selected policy’s gain applies to the frozen calibration protocol. An online model could switch strategies mid-session. See `restricted.csv`.
+## Exploitability evidence
 
-## Recommendation
+- **Restricted search.** Each target faced ten candidates on 4,000 selection pairs each. The selected opponent played another 100,000 disjoint pairs. The previous full bot’s selected opponent gained 93.33 [83.59, 103.07]. The new default’s selected opponent, style 4, lost 38.76 [33.17, 44.35]. The old exploit was also retested directly against each full policy. See [restricted results](arena-restricted.csv). The search is limited and its chosen opponent can be suboptimal.
+- **Cold start.** In 200 independent sessions of 500 duplicate pairs, the default scored 87.15 [79.90, 94.41] against style 5, compared with −3.48 [−14.10, 7.13] previously. The default averaged 57.86 in the first 100 pairs and 102.73 in the final 100. The previous bot went from 42.14 to −39.89. See [online results](arena-online.csv).
+- **Blueprint probes.** Two 100,000-iteration responses per target were tested on fresh duplicate deals. They averaged −57.64 against the original history blueprint and −20.46 against the experimental blueprint. Both failed to profit. The fixed library, however, found responses earning 99.91 and 191.21 respectively. See [learned responses and duel](arena-probes.csv). These results show why the learned probes alone are unreliable.
 
-Keep both checkpoints available. Use the full stack for the tested ladder. For the next experiment, replace the all-or-nothing frequent-raiser switch with a strategy conditioned on observed sizing and re-raise rates. Reserve new opponent families for that experiment. The current tests expose a shared vulnerability that additional training of the unused branch cannot resolve.
+A losing responder supplies no useful upper bound on exploitability. Exact best-response values remain unknown. The previous [third evaluation](REPORT-v3.md) identified style 5, so it was a known development target. Deals were fresh, but the opponent families were familiar. Future validation should include unseen sizing distributions, opponents that change strategy mid-session and adversaries trained directly against the full solver.
+
+## Protocol and verification
+
+Seven opponents × six variants × 100,000 duplicate pairs × two seats gave **8.4 million scored ladder hands**. Fixed-work postflop decisions used 32 worlds and 12 local iterations. Static players shared a separate 2,000-hand calibration pilot per opponent. Adaptive runs reset statistics each session and updated both sides only after each pair. Intervals use 1.96 standard errors across duplicate means or across session means for adaptive and cold-start runs. They are marginal, conditional on one training schedule, and exclude pilot uncertainty. Paired gains use unrounded values.
+
+Seeds are in config.json under v4. Development, final ladder, adaptive sessions, response training, response selection, holdout, direct duel and cold-start seeds are disjoint. All 50 tests passed, including duplicate replays, independent interval checks, checkpoint normalization and testing the deployed default. One warmed off-tree flop input averaged 185 µs over 2,000 fixed-work decisions during concurrent evaluation. A timed decision took 1.001 seconds on a one-second budget.
 

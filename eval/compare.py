@@ -10,7 +10,7 @@ import numpy as np
 from abstraction.cards import actions
 from bots.base import baseline
 from bots.ranges import line, track
-from bots.solver import decide, use_legacy
+from bots.v3 import decide, use_legacy
 from cfr.core import choose
 from cfr.holdem import ROOT, classify
 from engine import INITIAL, deal, jit, payoff, step
@@ -138,3 +138,4 @@ if __name__ == "__main__":
             scores=[x for x, _ in res],
             stats=[s for _, s in res],
         )
+

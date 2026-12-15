@@ -34,6 +34,11 @@ python -m eval.compare
 python -m eval.generalise
 python -m eval.probes
 python -m eval.restricted
+python -m cfr.arena
+python -m eval.arena_ladder
+python -m eval.arena_restricted
+python -m eval.arena_probe
+python -m eval.arena_online
 python -m unittest discover -v
 ```
 
@@ -50,13 +55,39 @@ s = step(s, action)
 print(action, s)
 ```
 
-Create one instance per opponent. Mode 0 uses the selected blueprint directly. The default history_blueprint=True selects history.npz. Use Bot(mode=2, seconds=0, history_blueprint=False) to reproduce the previous full bot. Mode 1 uses range-aware preflop decisions and deeper postflop solving. Mode 2 (default) adds opponent modelling and switches to the original v1 policy for frequent raisers, independently of the selected checkpoint. Nonempty histories must reconstruct the supplied state. Missing histories are accepted for compatibility but discard the evidence from prior actions. Pass all public actions so far as the fourth View field. After a completed hand call `bot.observe(tuple(history), seat)` once for mode 2. In an external server reconstruct the public state by replaying actions with step. Use integers throughout.
+Create one instance per opponent. The default `Bot(mode=2, seconds=0)` for fixed-work evaluation uses the new opponent conditioning with the third release's history checkpoint. The constructor defaults to a one-second soft budget when seconds is omitted. Pass `adversarial=True` to try the experimental self-play checkpoint. Mode 0 uses the selected blueprint alone. Mode 1 uses solving with population priors. Mode 2 also learns from the opponent. All three modes keep the same solver family when the opponent raises frequently. For the original comparison control use `from bots.v3 import Bot`.
+
+Nonempty histories must reconstruct the supplied state. Missing histories are accepted for compatibility but discard the evidence from prior actions. Pass all public actions so far as the fourth View field. After a completed hand call `bot.observe(tuple(history), seat)` once for mode 2. In an external server reconstruct the public state by replaying actions with step. Use integers throughout.
 
 * Cards are 0–51. Rank is card modulo 13, from deuce to ace. Suit is integer division by 13. The engine deals two cards for seat 0, two for seat 1, then five board cards. Reveal 0, 3, 4 or 5 board cards. Never send hidden cards to act.
 * Seat 0 is always the button and acts first preflop. Seat 1 acts first after the flop. Swap player identities between hands.
 * State holds cumulative contributions for each seat, actor, street (0 through 3, terminal 4), street action count, last full increment, and fold winner plus one (0 otherwise). One chip is half a big blind. Pot is the sum of contributions. Remaining stacks equal 200 minus each contribution.
 * Actions are −1 for fold, 0 for check/call or a positive **total hand commitment** after a bet or raise. Add the player's prior street contributions to a server's street raise-to amount. limits returns cost and minimum new total, with zero minimum when raising is closed. payoff gives net bb for seat 0.
 * A zero time budget runs fixed work for repeatability. Positive seconds set a soft sampling deadline on postflop decisions. Warm up the chosen mode before enforcing deadlines. Compilation, a final sampling batch, solving and scheduling can overrun the deadline. Timed sampling varies by machine.
+
+## Conditional ranges and adversarial training
+
+`bots/conditioning.py` counts opportunities, bets, sizing bins and overbets by street, separately for first raises and re-raises. The preflop likelihood and postflop Monte Carlo weights use these frequencies with smoothing. The last exploit adjustment transfers at most 0.18 probability mass. The limit applies after range conditioning and solving. Keep the public history complete and call `observe` only once per finished hand. To match the duplicate evaluation, defer both observation updates until after the second leg.
+
+To reproduce the fourth evaluation, start with the generated history.npz and earlier tables. Run these commands in a copy to preserve the saved evidence.
+
+```sh
+python -m cfr.arena
+python -m eval.arena_ladder --dev
+python -m eval.arena_ladder
+python -m eval.arena_restricted
+python -m eval.arena_probe
+python -m eval.arena_online
+
+```
+
+Training alternates two frozen-policy response fits with two counterstrategy fits per round. The learner faces a mixture of its latest strategy and the running mean of the responses. Each round atomically replaces arena.npz. Resume with `python -m cfr.arena --resume`. The default release uses history.npz because the adversarial candidate failed its standalone checks.
+
+* [Ladder](arena-ladder.csv) and arena-ladder.npz use opponent order random, call, raise, TAG, equity, tracker, bandit. The six policy rows are v3 blueprint, experimental blueprint, experimental solve, previous full, experimental full, and new ranges with the v3 checkpoint. **range-only** names this last row, the shipping default with the full solver and exploit adjustment. **range-gain** compares it to v3-full. **selfplay-gain** compares the experimental full bot to the shipping default. The last axis stores pair means in bb per hand. For adaptive opponents, average within independent sessions before calculating uncertainty.
+* [Restricted responses](arena-restricted.csv) report the opponent's winnings. In arena-restricted.npz the scores array uses policy indices 0, 1, 3, 4 and 5 in that order. style5 stores the three full-bot replays. Response selection uses independent deals.
+* [Learned responses and direct duel](arena-probes.csv) compare v3 and experimental v4 blueprints. In arena-probes.npz the scores axes are training target, replicate, tested target, pair. The four arena-br files contain the fitted policies.
+* [Online stress test](arena-online.csv) starts with empty statistics and learns against the previous exploit. arena-online.npz stores previous, default and experimental scores by session and pair.
+* Historical instructions below reproduce [the third evaluation](REPORT-v3.md) and earlier results. The all-version test suite requires the generated fixtures from each evaluation.
 
 ## Third evaluation and history retraining
 

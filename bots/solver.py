@@ -1,70 +1,66 @@
-"""Public adapter and fixed-work kernel shared by live and benchmark play."""
+"""Live adapter for the adversarial checkpoint and conditional range solver."""
 
 import time
 
 import numpy as np
 
 from abstraction.cards import actions
+from bots.conditioning import capture, estimate, exploit, preflop, profile
 from bots.deep import IT, WORLDS, solve
-from bots.legacy import RANGE_N, LegacyBot, S, reseed, resolve
-from bots.model import PFR, SELECTIVE, adjust, bounds
-from bots.ranges import AGGRESSOR, opening, posterior, replay
+from bots.legacy import RANGE_N, LegacyBot, S, reseed
+from bots.ranges import replay
+from cfr.arena import DEST
 from cfr.core import choose, policy
 from cfr.history import PATH, from_line, index
-from cfr.holdem import ROOT, classify, key
+from cfr.holdem import ROOT, classify
 from engine import INITIAL, VISIBLE, View, deal, jit, step
 from settings import C
 
 
 @jit
-def use_legacy(stats: np.ndarray) -> bool:
-    """The narrow prior is unreliable against frequent preflop raisers."""
-    return bounds(stats[PFR])[0] > SELECTIVE
-
-
-@jit
-def decide(s, d, a, b, avg, centers, eq, bands, table, stats, mode, rich=None):
-    """Modes 0 blueprint, 1 deeper solver, 2 full, 3 range-only ablation."""
+def strategy(s, d, a, b, avg, c, eq, bands, table, stats, hist, mode, rich):
+    """Shared policy for serving and fixed-work evaluation."""
     h = from_line(s, a)
-    w = policy(avg[key(s, b)] if rich is None else rich[index(s, h, b)], actions(s))
+    w = policy(rich[index(s, h, b)], actions(s))
     if mode == 0:
         return w
-    if not s[3]:
-        w = opening(s, a, b, table, w)
+    if s[3]:
+        data = estimate(s, d, a, hist, bands, c, WORLDS, RANGE_N, avg)
+        w = solve(s, w, avg, data, b, IT, rich, h)
     else:
-        data = posterior(s, d, a, bands, centers, WORLDS, RANGE_N, avg)
-        if mode == 3:
-            w = resolve(s, w, avg, data[:, :2].copy(), SIMPLE_IT)
-        else:
-            w = solve(s, w, avg, data, b, IT, rich, h)
+        w = preflop(s, a, hist, b, table, w)
     if mode == 2:
-        w = adjust(w, s, d, eq, stats, int(a[0, AGGRESSOR]) - 1)
+        w = exploit(w, s, d, a, eq, stats, hist)
     return w
 
 
-SIMPLE_IT = S["iterations"]
-
-
 class Bot(LegacyBot):
-    """Per-opponent adapter. Supply a public action history with each View."""
+    """Use one instance per opponent. No policy switch based on PFR."""
 
     def __init__(
         self,
         mode: int = 2,
         seconds: float = S["seconds"],
         seed: int = C["seed"],
+        adversarial: bool = False,
         history_blueprint: bool = True,
     ):
         if mode not in (0, 1, 2) or seconds < 0:
             raise ValueError("invalid mode or budget")
         super().__init__(mode, seconds, seed)
-        self.rich = np.load(PATH)["avg"] if history_blueprint else None
+        self.hist = profile()
+        if history_blueprint:
+            self.rich = np.load(DEST if adversarial else PATH)["avg"]
+        else:
+            from cfr.history import expand
+
+            self.rich = expand(self.avg)
         with np.load(ROOT / "matchups.npz") as f:
             self.bands, self.table = f["bands"], f["table"]
         s = step(step(INITIAL, 0), 0)
         a = replay((0, 0), s)
         d = deal(seed)
-        decide(
+        strategy(
             s,
             d,
             a,
@@ -75,24 +71,44 @@ class Bot(LegacyBot):
             self.bands,
             self.table,
             self.stats,
+            self.hist,
             mode,
             self.rich,
         )
         if seconds and mode:
-            data = posterior(s, d, a, self.bands, self.centers, 1, RANGE_N, self.avg)
+            data = estimate(
+                s, d, a, self.hist, self.bands, self.centers, 1, RANGE_N, self.avg
+            )
+            h = from_line(s, a)
             solve(
                 s,
-                policy(self.avg[key(s, 0)], actions(s)),
+                policy(self.rich[index(s, h, 0)], actions(s)),
                 self.avg,
                 data,
                 0,
                 IT,
                 self.rich,
-                from_line(s, a),
+                h,
             )
 
+    def observe(self, history: tuple[int, ...], seat: int) -> None:
+        """Commit observations only after a complete legal hand."""
+        s = INITIAL
+        change = profile()
+        if seat not in (0, 1):
+            raise ValueError("invalid seat")
+        for x in history:
+            child = step(s, x)
+            if s[2] != seat:
+                capture(change, s, x)
+            s = child
+        if s[3] != 4:
+            raise ValueError("incomplete hand")
+        super().observe(history, seat)
+        self.hist += change
+        self.last_key = None
+
     def act(self, game_state: View) -> int:
-        """Choose a legal action using only hole cards, board and public history."""
         s, hole, board, history = game_state
         if s[3] >= 4 or len(board) != VISIBLE[s[3]] or len(hole) != 2:
             raise ValueError("incorrect view")
@@ -101,8 +117,6 @@ class Bot(LegacyBot):
         ):
             raise ValueError("invalid cards")
         a = replay(history, s)
-        if self.mode == 2 and use_legacy(self.stats):
-            return super().act(game_state)
         d = np.zeros(9, np.int64)
         d[s[2] * 2 : s[2] * 2 + 2] = hole
         d[4 : 4 + len(board)] = board
@@ -113,24 +127,30 @@ class Bot(LegacyBot):
             self.bucket_id = classify(d, s[2], s[3], self.centers)
             self.last_key = token
         b = self.bucket_id
+        hist = self.hist if self.mode == 2 else profile()
         if self.seconds > 0 and self.mode and s[3]:
             h = from_line(s, a)
-            w = policy(
-                self.avg[key(s, b)] if self.rich is None else self.rich[index(s, h, b)],
-                actions(s),
-            )
-            data = posterior(
-                s, d, a, self.bands, self.centers, WORLDS, RANGE_N, self.avg
+            w = policy(self.rich[index(s, h, b)], actions(s))
+            data = estimate(
+                s, d, a, hist, self.bands, self.centers, WORLDS, RANGE_N, self.avg
             )
             while time.perf_counter() < end:
-                data += posterior(
-                    s, d, a, self.bands, self.centers, S["batch"], RANGE_N, self.avg
+                data += estimate(
+                    s,
+                    d,
+                    a,
+                    hist,
+                    self.bands,
+                    self.centers,
+                    S["batch"],
+                    RANGE_N,
+                    self.avg,
                 )
             w = solve(s, w, self.avg, data, b, IT, self.rich, h)
             if self.mode == 2:
-                w = adjust(w, s, d, self.eq, self.stats, int(a[0, AGGRESSOR]) - 1)
+                w = exploit(w, s, d, a, self.eq, self.stats, self.hist)
         else:
-            w = decide(
+            w = strategy(
                 s,
                 d,
                 a,
@@ -141,6 +161,7 @@ class Bot(LegacyBot):
                 self.bands,
                 self.table,
                 self.stats,
+                hist,
                 self.mode,
                 self.rich,
             )

@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from bots.solver import use_legacy
+from bots.v3 import use_legacy
 from cfr.history import PATH, START, index
 from engine import INITIAL
 from eval.adaptive import arm, observe
@@ -108,3 +108,4 @@ class Responses(unittest.TestCase):
                 replay_response(R["test_seed"], 64, m, winner, stats, *args),
                 saved["scores"][j, :64],
             )
+

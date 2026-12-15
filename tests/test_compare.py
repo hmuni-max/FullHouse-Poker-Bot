@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 
 from bots.legacy import LegacyBot
-from bots.solver import Bot, use_legacy
+from bots.v3 import Bot, use_legacy
 from cfr.holdem import ROOT
 from engine import INITIAL, View, deal
 from eval.compare import MODES, NAMES, E, P, assets, hand
@@ -68,3 +68,4 @@ class Comparison(unittest.TestCase):
                         hand(d, seat, k, m, *params, stats[k]) for seat in range(2)
                     )
                     self.assertEqual(net / 2, scores[k, j, i])
+
