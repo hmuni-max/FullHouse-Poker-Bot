@@ -1,0 +1,268 @@
+{
+  "seed": 7421,
+  "baseline": {
+    "samples": 32,
+    "tag_open": 0.58,
+    "tag_raise": 0.72,
+    "equity_raise": 0.64,
+    "margin": 0.06
+  },
+  "abstraction": {
+    "fractions": [
+      0.33,
+      0.66,
+      1
+    ],
+    "clusters": 10,
+    "examples": 3000,
+    "iterations": 20,
+    "runouts": 12,
+    "villains": 8,
+    "pre_samples": 20000
+  },
+  "train": {
+    "workers": 2,
+    "epochs": 5,
+    "batch": 40000,
+    "response": 25000,
+    "probe": 30000,
+    "odds": [
+      0.2,
+      0.3,
+      0.42
+    ],
+    "pot": [
+      4,
+      12,
+      35,
+      90
+    ],
+    "act_cap": 2
+  },
+  "solve": {
+    "worlds": 24,
+    "range_samples": 6,
+    "iterations": 8,
+    "prior": 4,
+    "mix": 0.45,
+    "seconds": 1,
+    "range_floor": 0.15,
+    "range_power": 2,
+    "batch": 512
+  },
+  "model": {
+    "minimum": 60,
+    "z": 2.576,
+    "cap": 0.18,
+    "loose": 0.78,
+    "passive": 0.22,
+    "aggressive": 0.62,
+    "overfold": 0.65,
+    "tight": 0.35,
+    "value": 0.6,
+    "catch": 0.47,
+    "selective": 0.25,
+    "strong": 0.68,
+    "continue_min": 0.59,
+    "trap": 0.77
+  },
+  "evaluation": {
+    "pairs": 100000,
+    "workers": 4,
+    "pilot": 2000,
+    "seed": 60000000,
+    "pilot_seed": 70000000
+  },
+  "heuristic": {
+    "pair_base": 0.6,
+    "pair_weight": 0.03,
+    "base": 0.17,
+    "high": 0.029,
+    "low": 0.014,
+    "suited": 0.05,
+    "connected": 0.035,
+    "gap": 2
+  },
+  "ranges": {
+    "buckets": 10,
+    "draws": 60000,
+    "seed": 119921,
+    "open": 0.48,
+    "three": 0.17,
+    "four": 0.065,
+    "flat": 0.56,
+    "limp": 0.8,
+    "noise": 0.045,
+    "slope": 0.04,
+    "pressure": 0.16,
+    "bet": 0.61,
+    "call": 0.4,
+    "post_slope": 0.1,
+    "post_floor": 0.08,
+    "prior_samples": 5,
+    "margin": 0.065,
+    "realize": 0.065,
+    "pre_mix": 0.85,
+    "steal": 0.72,
+    "bluff": 0.055,
+    "large": 0.59,
+    "small": 0.49,
+    "raise": 0.56,
+    "premium": 0.68
+  },
+  "comparison": {
+    "seed": 120000000,
+    "pilot_seed": 130000000,
+    "dev_seed": 90000000,
+    "dev_pilot": 91000000,
+    "dev_pairs": 20000
+  },
+  "deep": {
+    "mix": 0.68,
+    "leaf_mix": 0.4,
+    "next_samples": 5,
+    "response_fraction": 0.75,
+    "leaf_fraction": 0.66,
+    "worlds": 32,
+    "iterations": 12,
+    "response_prior": 0.3
+  },
+  "sensitivity": {
+    "seed": 140000000,
+    "pilot_seed": 150000000,
+    "trials": 5,
+    "pairs": 10000
+  },
+  "history": {
+    "seed": 175201,
+    "workers": 4,
+    "batch": 40000,
+    "epochs": 5,
+    "warm_regret": 12,
+    "prior_visits": 25
+  },
+  "generalisation": {
+    "seed": 200000000,
+    "pilot": 210000000,
+    "adaptive_seed": 220000000,
+    "episodes": 200,
+    "episode_pairs": 500,
+    "probe_seed": 240000000,
+    "probe_train": 250000000,
+    "responses": 2,
+    "steps": 100000,
+    "probe_pairs": 100000,
+    "duel_seed": 300000000
+  },
+  "adaptive": {
+    "samples": 24,
+    "prior": 20,
+    "ucb": 0.8,
+    "scale": 6.0,
+    "arms": [
+      [
+        0.59,
+        0.54,
+        0.05,
+        0.55
+      ],
+      [
+        0.7,
+        0.62,
+        0.015,
+        0.9
+      ],
+      [
+        0.54,
+        0.46,
+        0.19,
+        1.2
+      ],
+      [
+        0.65,
+        0.5,
+        0.1,
+        0.38
+      ]
+    ],
+    "tracker": [
+      0.63,
+      0.51,
+      0.05,
+      0.71
+    ],
+    "fold_weight": 0.5,
+    "pressure_weight": 0.32,
+    "call_weight": 0.16,
+    "margin": 0.06,
+    "reraise": 0.09,
+    "noise": 0.045
+  },
+  "restricted": {
+    "pilot_seed": 270000000,
+    "selection_seed": 280000000,
+    "test_seed": 290000000,
+    "selection_pairs": 4000,
+    "samples": 48,
+    "margin": 0.075,
+    "min_raise": 0.68,
+    "styles": [
+      [
+        0.55,
+        0.59,
+        0.66,
+        0.58,
+        0.75
+      ],
+      [
+        0.43,
+        0.59,
+        0.68,
+        0.57,
+        0.6
+      ],
+      [
+        0.47,
+        0.61,
+        0.73,
+        0.62,
+        1.4
+      ],
+      [
+        0.5,
+        0.56,
+        0.64,
+        0.49,
+        0.4
+      ],
+      [
+        0.52,
+        0.61,
+        0.72,
+        0.6,
+        2.0
+      ],
+      [
+        0.35,
+        0.63,
+        0.75,
+        0.62,
+        0.45
+      ],
+      [
+        0.51,
+        0.58,
+        0.65,
+        0.58,
+        1.0
+      ],
+      [
+        0.57,
+        0.6,
+        0.72,
+        0.55,
+        1.0
+      ]
+    ]
+  }
+}
