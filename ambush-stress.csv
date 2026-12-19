@@ -1,0 +1,19 @@
+opponent,policy,sessions,bb100,low95,high95
+Raise x0.75 / jitter 35%,v13,50,-30.81,-44.87,-16.74
+Raise x0.75 / jitter 35%,v14,50,47.55,37.41,57.7
+Raise x0.75 / jitter 35%,gain,50,78.36,66.98,89.73
+Raise x0.75 / jitter 95%,v13,50,-34.91,-46.89,-22.92
+Raise x0.75 / jitter 95%,v14,50,44.4,32.88,55.91
+Raise x0.75 / jitter 95%,gain,50,79.3,67.11,91.49
+Raise x1.00 / jitter 35%,v13,50,-28.6,-41.84,-15.36
+Raise x1.00 / jitter 35%,v14,50,41.89,31.6,52.18
+Raise x1.00 / jitter 35%,gain,50,70.48,59.48,81.49
+Raise x1.00 / jitter 95%,v13,50,-19.47,-32.87,-6.08
+Raise x1.00 / jitter 95%,v14,50,46.97,35.5,58.44
+Raise x1.00 / jitter 95%,gain,50,66.45,52.85,80.04
+Raise x1.25 / jitter 35%,v13,50,-8.7,-21.33,3.93
+Raise x1.25 / jitter 35%,v14,50,43.24,33.61,52.87
+Raise x1.25 / jitter 35%,gain,50,51.94,39.0,64.87
+Raise x1.25 / jitter 95%,v13,50,-6.25,-19.15,6.64
+Raise x1.25 / jitter 95%,v14,50,46.52,34.98,58.06
+Raise x1.25 / jitter 95%,gain,50,52.78,39.35,66.21

@@ -1,0 +1,16 @@
+opponent,policy,sessions,bb100,low95,high95
+10.00 pot,v15b,200,-16.07,-21.76,-10.38
+10.00 pot,v16,200,213.99,204.53,223.44
+10.00 pot,gain,200,230.06,221.02,239.1
+counter-response-4,v15b,200,52.85,46.66,59.05
+counter-response-4,v16,200,52.85,46.66,59.05
+counter-response-4,gain,200,0.0,0.0,0.0
+v7-response-1,v15b,200,114.07,106.74,121.4
+v7-response-1,v16,200,113.95,106.6,121.31
+v7-response-1,gain,200,-0.12,-0.34,0.1
+variable-0,v15b,200,71.21,65.86,76.55
+variable-0,v16,200,71.25,65.91,76.59
+variable-0,gain,200,0.04,-0.05,0.13
+variable-2,v15b,200,33.06,28.37,37.75
+variable-2,v16,200,33.06,28.37,37.76
+variable-2,gain,200,0.0,-0.01,0.02

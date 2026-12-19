@@ -1,0 +1,25 @@
+opponent,variant,window,bb100,low95,high95
+tracker,old-blueprint,first fifth,-97.01,-121.87,-72.15
+tracker,old-blueprint,last fifth,-59.88,-83.38,-36.38
+tracker,old-blueprint,late minus early,37.13,2.92,71.35
+tracker,new-blueprint,first fifth,-129.42,-155.71,-103.13
+tracker,new-blueprint,last fifth,-124.36,-149.37,-99.34
+tracker,new-blueprint,late minus early,5.06,-33.72,43.85
+tracker,old-full,first fifth,151.96,132.7,171.22
+tracker,old-full,last fifth,179.47,161.42,197.52
+tracker,old-full,late minus early,27.51,2.89,52.13
+tracker,new-full,first fifth,142.97,121.54,164.41
+tracker,new-full,last fifth,189.62,170.39,208.86
+tracker,new-full,late minus early,46.65,19.7,73.6
+bandit,old-blueprint,first fifth,-70.59,-92.87,-48.3
+bandit,old-blueprint,last fifth,-84.92,-108.16,-61.69
+bandit,old-blueprint,late minus early,-14.34,-46.04,17.37
+bandit,new-blueprint,first fifth,-97.7,-120.66,-74.74
+bandit,new-blueprint,last fifth,-100.49,-122.56,-78.43
+bandit,new-blueprint,late minus early,-2.79,-32.38,26.79
+bandit,old-full,first fifth,95.99,78.16,113.83
+bandit,old-full,last fifth,119.13,102.57,135.69
+bandit,old-full,late minus early,23.14,0.24,46.04
+bandit,new-full,first fifth,84.94,68.65,101.22
+bandit,new-full,last fifth,129.02,111.65,146.38
+bandit,new-full,late minus early,44.08,22.02,66.14

@@ -1,0 +1,7 @@
+opponent,sessions,observations,mse_reduction,low95,high95
+random,50,4510,-8.732,-18.781,1.317
+TAG,50,1182,-10.791,-21.653,0.071
+near-all-in,50,3144,5.327,3.204,7.45
+inverse,50,1201,213.185,174.495,251.875
+independent,50,4412,-11.535,-18.768,-4.302
+positive,50,1290,167.93,127.807,208.052

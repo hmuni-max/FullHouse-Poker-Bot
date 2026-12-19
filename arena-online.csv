@@ -1,0 +1,13 @@
+variant,period,bb100,low95,high95
+v3-full,all,-3.48,-14.1,7.13
+v3-full,first fifth,42.14,23.33,60.96
+v3-full,last fifth,-39.89,-61.96,-17.81
+range-only,all,87.15,79.9,94.41
+range-only,first fifth,57.86,39.57,76.15
+range-only,last fifth,102.73,87.24,118.21
+v4-full,all,80.67,73.34,88.0
+v4-full,first fifth,49.31,30.31,68.31
+v4-full,last fifth,99.8,84.06,115.55
+range-gain,all,90.64,79.93,101.35
+range-gain,first fifth,15.72,4.07,27.36
+range-gain,last fifth,142.62,119.7,165.54

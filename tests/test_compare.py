@@ -68,4 +68,3 @@ class Comparison(unittest.TestCase):
                         hand(d, seat, k, m, *params, stats[k]) for seat in range(2)
                     )
                     self.assertEqual(net / 2, scores[k, j, i])
-

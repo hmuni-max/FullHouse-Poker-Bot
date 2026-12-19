@@ -1,0 +1,16 @@
+test,target,style,response_bb100,low95,high95
+selected,v3-blueprint,5,99.91,90.3,109.52
+selected,v4-blueprint,1,191.21,177.9,204.52
+selected,v3-full,5,93.33,83.59,103.07
+previous-exploit,v3-full,5,93.33,83.59,103.07
+selected,v4-full,4,-36.33,-41.97,-30.7
+previous-exploit,v4-full,5,-102.09,-109.4,-94.78
+selected,range-only,4,-38.76,-44.35,-33.17
+previous-exploit,range-only,5,-104.87,-112.15,-97.6
+selected,blueprint-change,paired,91.3,75.88,106.73
+selected,full-change,paired,-129.67,-140.43,-118.9
+selected,range-change,paired,-132.1,-142.85,-121.34
+selected,selfplay-change,paired,2.43,1.07,3.79
+previous-exploit,full-change,paired,-195.42,-206.08,-184.76
+previous-exploit,range-change,paired,-198.2,-208.86,-187.55
+previous-exploit,selfplay-change,paired,2.78,0.85,4.71

@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# FullHouse local scratch space and packaged downloads
+/work/
+/outputs/
+*.tmp.npz

@@ -1,6 +1,7 @@
 """Paired third vs fourth blueprint duel and independently learned responses."""
 
 import csv
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -20,19 +21,23 @@ def targets():
 
 
 def run(task: tuple) -> np.ndarray:
-    i, j = task
+    i, j, prefix, reuse = task
+    config = G if prefix == "arena" else G | C["live"]
     models = targets()
     c = np.load(ROOT / "cards.npz")["centers"]
     fixed = models[i]
-    reg, reply = block(
-        G["probe_train"] + j, G["steps"], 0, np.zeros_like(fixed), c, fixed
-    )
-    missing = reply.sum(1) == 0
-    reply[missing] = reg[missing]
-    np.savez_compressed(ROOT / f"arena-br-{i}-{j}.npz", avg=reply)
+    if reuse:
+        reply = np.load(ROOT / f"{prefix}-br-{i}-{j}.npz")["avg"]
+    else:
+        reg, reply = block(
+            config["probe_train"] + j, G["steps"], 0, np.zeros_like(fixed), c, fixed
+        )
+        missing = reply.sum(1) == 0
+        reply[missing] = reg[missing]
+        np.savez_compressed(ROOT / f"{prefix}-br-{i}-{j}.npz", avg=reply)
     scores = np.array(
         [
-            score(G["probe_seed"], G["probe_pairs"], target, reply, c)
+            score(config["probe_seed"], G["probe_pairs"], target, reply, c)
             for target in models
         ]
     )
@@ -41,18 +46,26 @@ def run(task: tuple) -> np.ndarray:
 
 
 if __name__ == "__main__":
+    prefix = "live" if "--fresh" in sys.argv else "arena"
+    config = G if prefix == "arena" else G | C["live"]
     jobs = [(i, j) for i in range(2) for j in range(G["responses"])]
     with ProcessPoolExecutor(C["evaluation"]["workers"]) as pool:
-        x = np.array(list(pool.map(run, jobs))).reshape(2, G["responses"], 2, -1)
+        x = np.array(
+            list(
+                pool.map(
+                    run, [(i, j, prefix, "--rescore" in sys.argv) for i, j in jobs]
+                )
+            )
+        ).reshape(2, G["responses"], 2, -1)
     duel = score(
-        G["duel_seed"],
+        config["duel_seed"],
         G["probe_pairs"],
         *targets(),
         np.load(ROOT / "cards.npz")["centers"],
     )
-    np.savez_compressed(ROOT / "arena-probes.npz", scores=x, duel=duel)
+    np.savez_compressed(ROOT / f"{prefix}-probes.npz", scores=x, duel=duel)
     a, b = x[0, :, 0].mean(0), x[1, :, 1].mean(0)
-    with open(ROOT / "arena-probes.csv", "w", newline="") as f:
+    with open(ROOT / f"{prefix}-probes.csv", "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(
             (

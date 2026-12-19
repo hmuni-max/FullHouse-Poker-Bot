@@ -163,4 +163,3 @@ if __name__ == "__main__":
             ("full-change", x[3] - x[2]),
         ):
             writer.writerow((name, "paired", *report(y)))
-

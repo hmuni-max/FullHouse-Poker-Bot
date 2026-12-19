@@ -138,4 +138,3 @@ if __name__ == "__main__":
             scores=[x for x, _ in res],
             stats=[s for _, s in res],
         )
-

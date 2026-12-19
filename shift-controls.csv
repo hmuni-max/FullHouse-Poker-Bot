@@ -1,0 +1,10 @@
+opponent,policy,sessions,bb100,low95,high95
+inverse,v11,50,349.07,327.34,370.8
+inverse,v12,50,349.07,327.34,370.8
+inverse,gain,50,0.0,0.0,0.0
+independent,v11,50,950.35,904.8,995.91
+independent,v12,50,950.35,904.8,995.91
+independent,gain,50,0.0,0.0,0.0
+positive,v11,50,417.71,396.4,439.03
+positive,v12,50,417.71,396.4,439.03
+positive,gain,50,0.0,0.0,0.0

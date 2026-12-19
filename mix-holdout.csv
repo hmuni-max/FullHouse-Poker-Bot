@@ -1,0 +1,4 @@
+opponent,policy,sessions,bb100,low95,high95
+wide-v16-2,v16,400,27.79,23.42,32.16
+wide-v16-2,v17,400,28.13,23.73,32.52
+wide-v16-2,gain,400,0.34,-0.3,0.97

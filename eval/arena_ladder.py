@@ -13,8 +13,8 @@ from bots.conditioning import capture, profile
 from bots.legacy import IT, WORLDS, resolve, worlds
 from bots.model import record
 from bots.ranges import AGGRESSOR, line, track
-from bots.solver import strategy
 from bots.v3 import decide, use_legacy
+from bots.v4 import strategy
 from cfr.arena import DEST
 from cfr.core import choose, policy
 from cfr.history import PATH

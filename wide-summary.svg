@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 624" width="900" height="624" role="img" aria-labelledby="title desc"><title id="title">Two tests against each adversary</title><desc id="desc">V9 beat all three opponents in both tests. The two adversaries that beat V8 lost more than 110 bb/100 against V9.</desc><rect width="900" height="624" fill="#f7fafc" rx="14"/><g font-family="Segoe UI,Arial,sans-serif">
+<text x="24" y="40" font-size="23" font-weight="700" fill="#173044" text-anchor="start">Three adversaries on two independent sets of deals</text>
+<text x="24" y="69" font-size="16" font-weight="400" fill="#173044" text-anchor="start">Bot winnings in bb/100 · Points show means and whiskers show 95% intervals</text>
+<line x1="222.4" y1="116" x2="222.4" y2="551" stroke="#d6e1e9" stroke-width="1"/>
+<text x="222.4" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">−40</text>
+<line x1="281.2" y1="116" x2="281.2" y2="551" stroke="#d6e1e9" stroke-width="1"/>
+<text x="281.2" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">−20</text>
+<line x1="340.0" y1="116" x2="340.0" y2="551" stroke="#859baa" stroke-width="1.7"/>
+<text x="340.0" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">0</text>
+<line x1="398.8" y1="116" x2="398.8" y2="551" stroke="#d6e1e9" stroke-width="1"/>
+<text x="398.8" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">20</text>
+<line x1="457.6" y1="116" x2="457.6" y2="551" stroke="#d6e1e9" stroke-width="1"/>
+<text x="457.6" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">40</text>
+<line x1="516.4" y1="116" x2="516.4" y2="551" stroke="#d6e1e9" stroke-width="1"/>
+<text x="516.4" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">60</text>
+<line x1="575.2" y1="116" x2="575.2" y2="551" stroke="#d6e1e9" stroke-width="1"/>
+<text x="575.2" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">80</text>
+<line x1="634.0" y1="116" x2="634.0" y2="551" stroke="#d6e1e9" stroke-width="1"/>
+<text x="634.0" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">100</text>
+<line x1="692.8" y1="116" x2="692.8" y2="551" stroke="#d6e1e9" stroke-width="1"/>
+<text x="692.8" y="108" font-size="14" font-weight="500" fill="#455b72" text-anchor="middle">120</text>
+<rect x="757" y="97" width="10" height="10" fill="#85622e"/>
+<text x="774" y="108" font-size="15" font-weight="700" fill="#85622e" text-anchor="start">V8</text>
+<circle cx="827" cy="102" r="5.5" fill="#006f66"/>
+<text x="839" y="108" font-size="15" font-weight="700" fill="#006f66" text-anchor="start">V9</text>
+<text x="24" y="134" font-size="17" font-weight="700" fill="#173044" text-anchor="start">v7-response-1</text>
+<text x="24" y="173" font-size="15" font-weight="400" fill="#173044" text-anchor="start">First test</text>
+<line x1="282.3466" y1="159" x2="328.0342" y2="159" stroke="#85622e" stroke-width="2.4"/>
+<line x1="282.3466" y1="154" x2="282.3466" y2="164" stroke="#85622e" stroke-width="2"/>
+<line x1="328.0342" y1="154" x2="328.0342" y2="164" stroke="#85622e" stroke-width="2"/>
+<rect x="300.1904" y="154" width="10" height="10" fill="#85622e"/>
+<text x="805" y="173" font-size="15" font-weight="650" fill="#85622e" text-anchor="end">−11.84</text>
+<line x1="655.6972" y1="177" x2="700.2382" y2="177" stroke="#006f66" stroke-width="2.4"/>
+<line x1="655.6972" y1="172" x2="655.6972" y2="182" stroke="#006f66" stroke-width="2"/>
+<line x1="700.2382" y1="172" x2="700.2382" y2="182" stroke="#006f66" stroke-width="2"/>
+<circle cx="677.953" cy="177" r="5.5" fill="#006f66"/>
+<text x="871" y="173" font-size="15" font-weight="650" fill="#006f66" text-anchor="end">114.95</text>
+<text x="24" y="224" font-size="15" font-weight="400" fill="#173044" text-anchor="start">Replication</text>
+<line x1="276.7312" y1="210" x2="321.1252" y2="210" stroke="#85622e" stroke-width="2.4"/>
+<line x1="276.7312" y1="205" x2="276.7312" y2="215" stroke="#85622e" stroke-width="2"/>
+<line x1="321.1252" y1="205" x2="321.1252" y2="215" stroke="#85622e" stroke-width="2"/>
+<rect x="293.9282" y="205" width="10" height="10" fill="#85622e"/>
+<text x="805" y="224" font-size="15" font-weight="650" fill="#85622e" text-anchor="end">−13.97</text>
+<line x1="655.1092" y1="228" x2="698.827" y2="228" stroke="#006f66" stroke-width="2.4"/>
+<line x1="655.1092" y1="223" x2="655.1092" y2="233" stroke="#006f66" stroke-width="2"/>
+<line x1="698.827" y1="223" x2="698.827" y2="233" stroke="#006f66" stroke-width="2"/>
+<circle cx="676.9828" cy="228" r="5.5" fill="#006f66"/>
+<text x="871" y="224" font-size="15" font-weight="650" fill="#006f66" text-anchor="end">114.62</text>
+<text x="24" y="283" font-size="17" font-weight="700" fill="#173044" text-anchor="start">v8-response-3</text>
+<text x="24" y="322" font-size="15" font-weight="400" fill="#173044" text-anchor="start">First test</text>
+<line x1="222.25300000000001" y1="308" x2="270.41020000000003" y2="308" stroke="#85622e" stroke-width="2.4"/>
+<line x1="222.25300000000001" y1="303" x2="222.25300000000001" y2="313" stroke="#85622e" stroke-width="2"/>
+<line x1="270.41020000000003" y1="303" x2="270.41020000000003" y2="313" stroke="#85622e" stroke-width="2"/>
+<rect x="241.3316" y="303" width="10" height="10" fill="#85622e"/>
+<text x="805" y="322" font-size="15" font-weight="650" fill="#85622e" text-anchor="end">−31.86</text>
+<line x1="652.4338" y1="326" x2="693.7996" y2="326" stroke="#006f66" stroke-width="2.4"/>
+<line x1="652.4338" y1="321" x2="652.4338" y2="331" stroke="#006f66" stroke-width="2"/>
+<line x1="693.7996" y1="321" x2="693.7996" y2="331" stroke="#006f66" stroke-width="2"/>
+<circle cx="673.102" cy="326" r="5.5" fill="#006f66"/>
+<text x="871" y="322" font-size="15" font-weight="650" fill="#006f66" text-anchor="end">113.30</text>
+<text x="24" y="373" font-size="15" font-weight="400" fill="#173044" text-anchor="start">Replication</text>
+<line x1="222.6646" y1="359" x2="273.3796" y2="359" stroke="#85622e" stroke-width="2.4"/>
+<line x1="222.6646" y1="354" x2="222.6646" y2="364" stroke="#85622e" stroke-width="2"/>
+<line x1="273.3796" y1="354" x2="273.3796" y2="364" stroke="#85622e" stroke-width="2"/>
+<rect x="243.0368" y="354" width="10" height="10" fill="#85622e"/>
+<text x="805" y="373" font-size="15" font-weight="650" fill="#85622e" text-anchor="end">−31.28</text>
+<line x1="654.1096" y1="377" x2="702.2080000000001" y2="377" stroke="#006f66" stroke-width="2.4"/>
+<line x1="654.1096" y1="372" x2="654.1096" y2="382" stroke="#006f66" stroke-width="2"/>
+<line x1="702.2080000000001" y1="372" x2="702.2080000000001" y2="382" stroke="#006f66" stroke-width="2"/>
+<circle cx="678.1587999999999" cy="377" r="5.5" fill="#006f66"/>
+<text x="871" y="373" font-size="15" font-weight="650" fill="#006f66" text-anchor="end">115.02</text>
+<text x="24" y="432" font-size="17" font-weight="700" fill="#173044" text-anchor="start">variable-0</text>
+<text x="24" y="471" font-size="15" font-weight="400" fill="#173044" text-anchor="start">First test</text>
+<line x1="533.3344" y1="457" x2="565.5568" y2="457" stroke="#85622e" stroke-width="2.4"/>
+<line x1="533.3344" y1="452" x2="533.3344" y2="462" stroke="#85622e" stroke-width="2"/>
+<line x1="565.5568" y1="452" x2="565.5568" y2="462" stroke="#85622e" stroke-width="2"/>
+<rect x="544.4456" y="452" width="10" height="10" fill="#85622e"/>
+<text x="805" y="471" font-size="15" font-weight="650" fill="#85622e" text-anchor="end">71.24</text>
+<line x1="533.5108" y1="475" x2="565.7626" y2="475" stroke="#006f66" stroke-width="2.4"/>
+<line x1="533.5108" y1="470" x2="533.5108" y2="480" stroke="#006f66" stroke-width="2"/>
+<line x1="565.7626" y1="470" x2="565.7626" y2="480" stroke="#006f66" stroke-width="2"/>
+<circle cx="549.6514" cy="475" r="5.5" fill="#006f66"/>
+<text x="871" y="471" font-size="15" font-weight="650" fill="#006f66" text-anchor="end">71.31</text>
+<text x="24" y="522" font-size="15" font-weight="400" fill="#173044" text-anchor="start">Replication</text>
+<line x1="512.6368" y1="508" x2="545.2708" y2="508" stroke="#85622e" stroke-width="2.4"/>
+<line x1="512.6368" y1="503" x2="512.6368" y2="513" stroke="#85622e" stroke-width="2"/>
+<line x1="545.2708" y1="503" x2="545.2708" y2="513" stroke="#85622e" stroke-width="2"/>
+<rect x="523.9538" y="503" width="10" height="10" fill="#85622e"/>
+<text x="805" y="522" font-size="15" font-weight="650" fill="#85622e" text-anchor="end">64.27</text>
+<line x1="512.6074" y1="526" x2="545.2414" y2="526" stroke="#006f66" stroke-width="2.4"/>
+<line x1="512.6074" y1="521" x2="512.6074" y2="531" stroke="#006f66" stroke-width="2"/>
+<line x1="545.2414" y1="521" x2="545.2414" y2="531" stroke="#006f66" stroke-width="2"/>
+<circle cx="528.9244" cy="526" r="5.5" fill="#006f66"/>
+<text x="871" y="522" font-size="15" font-weight="650" fill="#006f66" text-anchor="end">64.26</text>
+<line x1="23" y1="249" x2="874" y2="249" stroke="#d4e0e7" stroke-width="1"/>
+<line x1="23" y1="398" x2="874" y2="398" stroke="#d4e0e7" stroke-width="1"/>
+<text x="24" y="593" font-size="15" font-weight="400" fill="#4b6576" text-anchor="start">Each test uses 100,000 seat-swapped pairs on fresh deals, with 200 independent sessions.</text>
+</g></svg>

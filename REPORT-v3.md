@@ -28,7 +28,7 @@ The frequent-raiser gate selected the first release on every random and always-r
 | Frequency tracker | −86.21 | −142.20 | 81.74 | 165.20 |
 | UCB bandit | −78.42 | −100.90 | 64.61 | 113.35 |
 
-The raw blueprint lost 55.99 [−65.90, −46.07] relative to its predecessor against the tracker and 22.48 [−32.03, −12.93] against the bandit. A separate [direct duel](duel.csv) gave the new blueprint +0.41 [−13.06, 13.88] over 100,000 pairs. The unassisted checkpoint has no demonstrated overall advantage. Full intervals are in `generalisation.csv`.
+The raw blueprint lost 55.99 [−65.90, −46.07] relative to its predecessor against the tracker and 22.48 [−32.03, −12.93] against the bandit. A separate [direct duel](duel.csv) gave the new blueprint +0.41 [−13.06, 13.88] over 100,000 pairs. The unassisted checkpoint has no demonstrated overall advantage. Full intervals are in [generalisation.csv](generalisation.csv).
 
 ## Training and evaluation design
 
@@ -44,7 +44,7 @@ Positive figures here are winnings **for the responding opponent**. A profitable
 
 1. **Correction.** The first release’s Hold’em probe scored the fixed player’s accumulated average by mistake. I corrected the legacy diagnostic and built [new response tests](probes.csv) with responder-only strategy accumulation. Two 100,000-iteration responses per checkpoint were each scored on 100,000 new pairs against both blueprints. Responders averaged −37.88 [−50.76, −25.01] against the old target and −63.77 [−76.24, −51.31] against the new one. The probes were weak. Negative returns cannot establish safety.
 2. **Restricted response search.** I selected among TAG, equity and eight parameterized betting policies on 4,000 pairs per candidate and target. I scored the selected responses on 100,000 disjoint pairs per target. TAG earned 90.90 [81.55, 100.24] against the old blueprint. Equity earned 101.06 [88.49, 113.62] against the new one. The change of +10.16 [−4.71, 25.03] is inconclusive.
-3. **Full-policy weakness.** Style 5 earned 86.81 [77.06, 96.56] against both full bots. In its pilot it raised in 550 of 1,669 preflop opportunities, triggering the same fallback. It opens at 50% estimated equity, reraises at 68% and uses 40%-pot sizing. The selected policy’s gain applies to the frozen calibration protocol. An online model could switch strategies mid-session. See `restricted.csv`.
+3. **Full-policy weakness.** Style 5 earned 86.81 [77.06, 96.56] against both full bots. In its pilot it raised in 550 of 1,669 preflop opportunities, triggering the same fallback. It opens at 50% estimated equity, reraises at 68% and uses 40%-pot sizing. The selected policy’s gain applies to the frozen calibration protocol. An online model could switch strategies mid-session. See [restricted.csv](restricted.csv).
 
 ## Recommendation
 

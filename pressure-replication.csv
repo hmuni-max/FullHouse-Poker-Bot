@@ -1,0 +1,7 @@
+opponent,policy,sessions,bb100,low95,high95
+variable-0,v7,200,-8.87,-13.98,-3.77
+variable-0,v8,200,67.91,62.62,73.21
+variable-0,gain,200,76.79,71.32,82.25
+v7-response-1,v7,200,-15.04,-23.32,-6.76
+v7-response-1,v8,200,-15.04,-23.32,-6.76
+v7-response-1,gain,200,0.0,0.0,0.0

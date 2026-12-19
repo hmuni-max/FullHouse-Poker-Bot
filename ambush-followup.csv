@@ -1,0 +1,4 @@
+opponent,policy,sessions,bb100,low95,high95
+anti-probe-14-3,v13,400,46.04,41.99,50.08
+anti-probe-14-3,v14,400,-5.43,-8.9,-1.97
+anti-probe-14-3,gain,400,-51.47,-55.51,-47.43

@@ -108,4 +108,3 @@ class Responses(unittest.TestCase):
                 replay_response(R["test_seed"], 64, m, winner, stats, *args),
                 saved["scores"][j, :64],
             )
-

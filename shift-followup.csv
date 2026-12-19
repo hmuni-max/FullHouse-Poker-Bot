@@ -1,0 +1,4 @@
+opponent,policy,sessions,bb100,low95,high95
+v10-response-1,v11,1000,18.72,15.56,21.87
+v10-response-1,v12,1000,18.51,15.37,21.66
+v10-response-1,gain,1000,-0.2,-0.42,0.02

@@ -23,11 +23,11 @@ All figures are bb/100. Brackets show 95% intervals. Gain is computed from unrou
 | Deeper solver | 26.23 [19.89, 32.58] | 20.54 [16.62, 24.47] |
 | Full model | 53.55 [48.47, 58.63] | 27.32 [20.86, 33.77] |
 
-The largest change came from the combined preflop policy and range-weighted shallow solve. This comparison cannot isolate the effect of history alone. Deeper solving also changes the iteration count and mixing weight. All 45 rows, including the other four ablations, are in `comparison.csv`.
+The largest change came from the combined preflop policy and range-weighted shallow solve. This comparison cannot isolate the effect of history alone. Deeper solving also changes the iteration count and mixing weight. All 45 rows, including the other four ablations, are in [comparison.csv](comparison.csv).
 
-**Position.** The button earned 79.06 [69.62, 88.49] and the big blind earned 28.04 [19.86, 36.23]. Paired gains were 105.07 and 45.53 respectively. Replaying all 100,000 TAG pairs for each full policy reproduced every score. See `position.csv`.
+**Position.** The button earned 79.06 [69.62, 88.49] and the big blind earned 28.04 [19.86, 36.23]. Paired gains were 105.07 and 45.53 respectively. Replaying all 100,000 TAG pairs for each full policy reproduced every score. See [position.csv](position.csv).
 
-**Calibration.** Five additional trials used independent 2,000-hand pilots and 10,000 fresh pairs each. The revised bot scored 43.09 to 77.44 bb/100. Each paired improvement interval excluded zero. These checks are separate from the main results. See `sensitivity.csv`.
+**Calibration.** Five additional trials used independent 2,000-hand pilots and 10,000 fresh pairs each. The revised bot scored 43.09 to 77.44 bb/100. Each paired improvement interval excluded zero. These checks are separate from the main results. See [sensitivity.csv](sensitivity.csv).
 
 ## Implementation
 
