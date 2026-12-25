@@ -341,17 +341,23 @@ class Bot(LegacyBot):
                     opp_fold_rate = self.opp_bet_folded / self.opp_bet_facing
                     if opp_fold_rate > 0.65:
                         shift = min(0.15, (opp_fold_rate - 0.65) / 0.35 * 0.15)
-                        w[0] = max(0.0, w[0] - shift)
+                        fold_mass = w[0]
+                        move = min(shift, fold_mass)
+                        w[0] = fold_mass - move
                         bet_mass = w[2:].sum()
-                        if bet_mass > 0:
-                            w[2:] = w[2:] + shift * (w[2:] / bet_mass)
+                        if bet_mass > 0 and move > 0:
+                            w[2:] = w[2:] + move * (w[2:] / bet_mass)
                     elif opp_fold_rate < 0.25:
                         shift = min(0.10, (0.25 - opp_fold_rate) / 0.25 * 0.10)
                         bet_mass = w[2:].sum()
                         move = min(shift, bet_mass)
-                        if bet_mass > 0:
-                            w[2:] = w[2:] - shift * (w[2:] / bet_mass)
-                        w[0] = min(1.0, w[0] + shift)
+                        if bet_mass > 0 and move > 0:
+                            w[2:] = w[2:] - move * (w[2:] / bet_mass)
+                        call_mass = w[1] if len(w) > 1 else 0.0
+                        move_from_call = min(move * 0.5, call_mass)
+                        w[0] = w[0] + (move - move_from_call)
+                        if len(w) > 1:
+                            w[1] = call_mass - move_from_call
                 w0 = w.copy()
                 w = exploit(w, s, d, a, self.eq, self.stats, self.hist)
                 w = defend(s, d, a, hist, b, self.table, w)
@@ -432,12 +438,18 @@ class Bot(LegacyBot):
         muck_rate = self.muck_count / max(1, self.muck_total)
         if muck_rate > 0.0:
             xs = actions(s)
-            if len(xs) >= 2 and xs[0] == -1 and xs[-1] > 0:
+            if len(xs) >= 3 and xs[0] == -1:
                 shift = 0.1 * muck_rate
                 move = min(shift, w[0])
                 if move > 0:
                     w[0] -= move
-                    w[-1] += move
+                    # Spread shifted mass across bet/raise actions (not all-in only),
+                    # weighted by each action's existing probability.
+                    bet_mass = w[2:].sum() if len(w) > 2 else 0.0
+                    if bet_mass > 0:
+                        w[2:] = w[2:] + move * (w[2:] / bet_mass)
+                    elif len(w) > 1 and xs[-1] > 0:
+                        w[-1] += move
         # Bet-size sensitivity: when facing a bet far outside abstract sizes,
         # adjust based on actual pot odds rather than abstract raise sizes.
         xs2 = actions(s)
@@ -445,18 +457,30 @@ class Bot(LegacyBot):
         if cost2 > 0 and len(xs2) >= 3 and xs2[-2] > 0:
             max_abstract_raise = xs2[-2]
             if cost2 > max_abstract_raise * 1.5:
-                raise_mass = w[2:].sum() if len(w) > 2 else 0
+                raise_mass = w[2:].sum() if len(w) > 2 else 0.0
                 if raise_mass > 0:
                     shift = min(0.15, raise_mass)
-                    w[2:] = w[2:] - shift * (w[2:] / raise_mass)
-                    w[0] = min(1.0, w[0] + shift)
+                    removed = shift * (w[2:] / raise_mass)
+                    w[2:] = w[2:] - removed
+                    actually_removed = removed.sum()
+                    w[0] = min(1.0, w[0] + actually_removed)
             elif cost2 < max_abstract_raise * 0.5 and lo2:
                 fold_mass = w[0]
-                call_mass = w[1] if len(w) > 1 else 0
+                call_mass = w[1] if len(w) > 1 else 0.0
                 move = min(0.10, fold_mass + call_mass * 0.5)
                 if move > 0:
-                    w[0] = max(0.0, w[0] - move * 0.7)
+                    take_fold = min(move * 0.7, fold_mass)
+                    take_call = min(move * 0.3, call_mass)
+                    w[0] = fold_mass - take_fold
                     if len(w) > 1:
-                        w[1] = max(0.0, w[1] - move * 0.3)
-                    w[-1] = min(1.0, w[-1] + move)
+                        w[1] = call_mass - take_call
+                    w[-1] = min(1.0, w[-1] + take_fold + take_call)
+        # Normalize: clip negatives and rescale to sum 1.0 as a final safety net.
+        w = np.clip(w, 0.0, None)
+        total = w.sum()
+        if total > 0:
+            w = w / total
+        else:
+            # Degenerate: uniform over legal actions
+            w = np.ones_like(w) / len(w)
         return int(actions(s)[choose(w)])
