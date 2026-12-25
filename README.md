@@ -15,6 +15,24 @@ python -m eval.cost
 
 The first run includes JIT compilation. After source or config changes, set NUMBA_CACHE_DIR to a **new empty directory** before starting Python. Numba may otherwise reuse code compiled with older imported functions or global constants. On PowerShell use `$env:NUMBA_CACHE_DIR = Join-Path $env:TEMP ([guid]::NewGuid().ToString())`. Keep the supplied files together. The result audit tests use the included score and strategy files.
 
+## Safety & Guardrails
+
+The bot includes several game-theoretic safety features to prevent excessive deviation from the CFR blueprint and to reduce exploitability:
+
+**Opponent model decay** (`config.json` → `model.decay` = 0.995): Opponent observations decay by 0.5% per hand, preventing old hands from permanently poisoning the opponent model.
+
+**Safety floor** (`config.json` → `model.safety_floor` = 0.15): After all exploit adjustments, the final strategy is blended back toward the CFR blueprint: `w = 0.85 × w_adjusted + 0.15 × w_blueprint`. At least 15% of the equilibrium strategy is always preserved. The floor adapts: it decreases when the opponent folds frequently (easy to exploit) and increases when the opponent rarely folds.
+
+**Exploit cap** (`config.json` → `model.exploit_cap` = 0.30): Total variation distance from the blueprint is capped at 30%. If exploit adjustments push the strategy further, the deviation is scaled back proportionally.
+
+**Counter-exploitation detection**: If the bot's showdown win rate drops below 45% over 20+ showdowns, the effective exploit cap is reduced (halved below 35%, reduced by 25% below 45%), forcing the bot to play closer to equilibrium when being counter-exploited.
+
+**Blueprint adaptation**: The bot tracks the opponent's fold rate to bets and shifts toward aggression when the opponent overfolds (>65% fold rate), or away from aggression when the opponent rarely folds (<25% fold rate).
+
+**Selective showdown / muck tracking**: The bot counts how often opponents reach showdown but muck without revealing cards. A high muck rate shifts probability from fold toward raise, counteracting the bias where shown cards only appear when strong.
+
+**Bet-size sensitivity**: When facing bet sizes far outside the abstract bet grid (more than 1.5× or less than 0.5× the largest abstract raise), the bot shifts probability based on actual pot odds rather than abstract raise sizes.
+
 ## Plug in a bot
 
 ```python

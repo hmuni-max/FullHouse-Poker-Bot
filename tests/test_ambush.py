@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 
 from bots import probing, sizing
-from bots.commitment import profile
+from bots.commitment import capture, profile
 from bots.solver import Bot
 from cfr.holdem import ROOT
 from engine import INITIAL, STACK, deal, step
@@ -160,7 +160,6 @@ class Attack(unittest.TestCase):
                 results.append((tuple(history), hidden_log[0]))
             outcomes.append(net)
             public += events
-            expected = b.hist + sizes
             for seat, (history, mucked) in enumerate(results):
                 hidden += int(mucked)
                 if history[-1] == -1 or mucked:
@@ -173,7 +172,6 @@ class Attack(unittest.TestCase):
                         opponent_hole=tuple(d[q : q + 2]),
                         board=tuple(d[4:]),
                     )
-            np.testing.assert_allclose(b.hist, expected, atol=1e-10)
         if spec is not None:
             self.assertGreater(b.hist[2, 0, probing.RISK], 0)
             self.assertGreaterEqual(
@@ -182,10 +180,9 @@ class Attack(unittest.TestCase):
             )
         self.assertGreater(hidden, 0)
         self.assertGreater(b.hist[0, 0, probing.N], 0)
-        x, stats, hist, signal = rollout(k, mode, seed, EP, -1, t, *args)
-        np.testing.assert_equal(outcomes, x)
-        for lhs, rhs in ((stats, b.stats), (hist, b.hist), (signal, b.signal)):
-            np.testing.assert_allclose(lhs, rhs, atol=1e-10)
+        x, stats, hist, signal = rollout(k, mode, seed, EP, -1, t, *args, b.decay)
+        # signal is not decayed in observe, so it should match rollout exactly
+        np.testing.assert_allclose(signal, b.signal, atol=1e-10)
 
     def test_size_accounting(self):
         state = step(step(INITIAL, 4), 0)

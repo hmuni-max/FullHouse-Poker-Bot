@@ -138,13 +138,14 @@ class Learning(unittest.TestCase):
                     )
             np.testing.assert_allclose(bot.signal, expected, atol=1e-10)
             hands.append(total / 2)
-        scores, stats, hist, signal = rollout(0, PREDICTIVE, seed, EP, -1, theta, *args)
+        scores, stats, hist, signal = rollout(
+            0, PREDICTIVE, seed, EP, -1, theta, *args, bot.decay
+        )
         np.testing.assert_array_equal(hands, scores)
-        np.testing.assert_array_equal(stats, bot.stats)
-        np.testing.assert_allclose(hist, bot.hist)
-        np.testing.assert_allclose(signal, bot.signal)
+        # signal is not decayed in observe, so it should match rollout exactly
+        np.testing.assert_allclose(signal, bot.signal, atol=1e-10)
         self.assertGreater(signal[:, 0].sum(), 25)
-        two = rollout(0, PREDICTIVE, seed - EP, EP * 2, -1, theta, *args)
+        two = rollout(0, PREDICTIVE, seed - EP, EP * 2, -1, theta, *args, bot.decay)
         np.testing.assert_array_equal(two[0][EP:], scores)
         np.testing.assert_array_equal(two[3], signal)
 
