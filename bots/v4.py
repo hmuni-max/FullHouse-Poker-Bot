@@ -16,6 +16,9 @@ from cfr.holdem import ROOT, classify
 from engine import INITIAL, VISIBLE, View, deal, jit, step
 from settings import C
 
+SAFETY_FLOOR = float(C["model"]["safety_floor"])
+EXPLOIT_CAP = float(C["model"]["exploit_cap"])
+
 
 @jit
 def strategy(s, d, a, b, avg, c, eq, bands, table, stats, hist, mode, rich):
@@ -148,7 +151,17 @@ class Bot(LegacyBot):
                 )
             w = solve(s, w, self.avg, data, b, IT, self.rich, h)
             if self.mode == 2:
+                w0 = w.copy()
                 w = exploit(w, s, d, a, self.eq, self.stats, self.hist)
+                # Safety floor: keep at least 15% of blueprint strategy
+                if SAFETY_FLOOR > 0:
+                    w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
+                # Exploit cap: bound total deviation from blueprint at 30%
+                if EXPLOIT_CAP > 0:
+                    tv = 0.5 * np.abs(w - w0).sum()
+                    if tv > EXPLOIT_CAP:
+                        scale = EXPLOIT_CAP / tv
+                        w = w0 + scale * (w - w0)
         else:
             w = strategy(
                 s,

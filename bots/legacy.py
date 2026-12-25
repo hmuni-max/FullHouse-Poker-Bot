@@ -21,6 +21,9 @@ MIX = S["mix"]
 FLOOR = S["range_floor"]
 POWER = S["range_power"]
 
+SAFETY_FLOOR = float(C["model"]["safety_floor"])
+EXPLOIT_CAP = float(C["model"]["exploit_cap"])
+
 
 @jit
 def worlds(s, d, centers, n):
@@ -185,5 +188,15 @@ class LegacyBot:
                 if x > 0:
                     raiser = h[2]
                 h = step(h, x)
+            w0 = w.copy()
             w = adjust(w, s, d, self.eq, self.stats, raiser)
+            # Safety floor: keep at least 15% of blueprint strategy
+            if SAFETY_FLOOR > 0:
+                w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
+            # Exploit cap: bound total deviation from blueprint at 30%
+            if EXPLOIT_CAP > 0:
+                tv = 0.5 * np.abs(w - w0).sum()
+                if tv > EXPLOIT_CAP:
+                    scale = EXPLOIT_CAP / tv
+                    w = w0 + scale * (w - w0)
         return int(actions(s)[choose(w)])

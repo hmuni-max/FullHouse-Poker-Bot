@@ -111,6 +111,7 @@ class Bot(LegacyBot):
         selective_counter: bool = True,
         learn_opening_context: bool = True,
         relative_pressure: bool = True,
+        model_path: str | None = None,
     ):
         if mode not in (0, 1, 2) or seconds < 0:
             raise ValueError("invalid mode or budget")
@@ -148,6 +149,9 @@ class Bot(LegacyBot):
         self.showdown_total = 0
         self.opp_bet_facing = 0
         self.opp_bet_folded = 0
+        self.model_path = model_path
+        if model_path is not None:
+            self.load_state(model_path)
         if history_blueprint:
             self.rich = np.load(DEST if adversarial else PATH)["avg"]
         else:
@@ -295,6 +299,40 @@ class Bot(LegacyBot):
         self.hist *= self.decay
         self.hist += change
         self.last_key = None
+        if self.model_path is not None:
+            self.save_state(self.model_path)
+
+    def save_state(self, path: str) -> None:
+        """Persist opponent model state to disk for cross-session continuity."""
+        np.savez(
+            path,
+            stats=self.stats,
+            hist=self.hist,
+            muck_count=np.array([self.muck_count], dtype=np.int64),
+            muck_total=np.array([self.muck_total], dtype=np.int64),
+            showdown_wins=np.array([self.showdown_wins], dtype=np.int64),
+            showdown_total=np.array([self.showdown_total], dtype=np.int64),
+            opp_bet_facing=np.array([self.opp_bet_facing], dtype=np.int64),
+            opp_bet_folded=np.array([self.opp_bet_folded], dtype=np.int64),
+        )
+
+    def load_state(self, path: str) -> None:
+        """Load opponent model state from disk."""
+        try:
+            with np.load(path) as f:
+                self.stats = f["stats"].copy()
+                self.hist = f["hist"].copy()
+                self.muck_count = int(f["muck_count"][0])
+                self.muck_total = int(f["muck_total"][0])
+                self.showdown_wins = int(f["showdown_wins"][0])
+                self.showdown_total = int(f["showdown_total"][0])
+                self.opp_bet_facing = int(f["opp_bet_facing"][0])
+                self.opp_bet_folded = int(f["opp_bet_folded"][0])
+        except FileNotFoundError:
+            pass
+        except KeyError:
+            # Incompatible state file; start fresh
+            pass
 
     def act(self, game_state: View) -> int:
         s, hole, board, history = game_state
