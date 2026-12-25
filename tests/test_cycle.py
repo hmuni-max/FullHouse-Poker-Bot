@@ -122,19 +122,24 @@ class Defense(unittest.TestCase):
         from bots.commitment import OBS
 
         b = Bot(2, 0)
+        d = b.decay
+        fw = cycle.FOLD_WEIGHT
         b.observe((4, 0, 54, -1), 0)
         b.observe((4, 0, 54, 0, 0, 0, 0, 0), 0)
+        # Preflop hands don't add OBS observations (cycle.remember only works postflop)
         self.assertFalse(b.hist[:, :, OBS:].any())
         b.observe((4, 0, 54, 200, -1), 0)
-        self.assertAlmostEqual(b.hist[0, 0, OBS:].sum(), cycle.FOLD_WEIGHT)
-        self.assertAlmostEqual(b.hist[0, 1, OBS:].sum(), cycle.FOLD_WEIGHT)
+        # First postflop fold weight added (no prior OBS to decay)
+        self.assertAlmostEqual(b.hist[0, 0, OBS:].sum(), fw)
+        self.assertAlmostEqual(b.hist[0, 1, OBS:].sum(), fw)
         b.observe(
             (4, 0, 54, 0, 0, 0, 0, 0),
             0,
             opponent_hole=(12, 25),
             board=(11, 10, 9, 14, 15),
         )
-        self.assertAlmostEqual(b.hist[0, 0, OBS:].sum(), cycle.FOLD_WEIGHT + 1.0)
+        # Previous fold weight decayed, reveal adds 1.0
+        self.assertAlmostEqual(b.hist[0, 0, OBS:].sum(), fw * d + 1.0)
         saved = b.hist.copy()
         with self.assertRaises(ValueError):
             b.observe(

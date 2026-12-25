@@ -15,8 +15,11 @@ from cfr.arena import DEST
 from cfr.core import choose, policy
 from cfr.history import PATH, from_line, index
 from cfr.holdem import ROOT, classify
-from engine import INITIAL, VISIBLE, View, deal, jit, step
+from engine import INITIAL, VISIBLE, View, deal, jit, limits, payoff, rank, step
 from settings import C
+
+SAFETY_FLOOR = float(C["model"]["safety_floor"])
+EXPLOIT_CAP = float(C["model"]["exploit_cap"])
 
 
 @jit
@@ -51,6 +54,7 @@ def strategy(
     else:
         w = preflop(s, a, hist, b, table, w)
     if mode == 2:
+        w0 = w.copy()
         w = exploit(w, s, d, a, eq, stats, hist)
         w = defend(s, d, a, hist, b, table, w)
         if signal is not None:
@@ -69,6 +73,16 @@ def strategy(
                         signal,
                         cycle_mode,
                     )
+        # Safety floor: keep a minimum fraction of the blueprint strategy
+        # (applied identically in fixed-work and time-budgeted modes)
+        if SAFETY_FLOOR > 0:
+            w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
+        # Exploit cap: bound total deviation from the CFR blueprint
+        if EXPLOIT_CAP > 0:
+            tv = 0.5 * np.abs(w - w0).sum()
+            if tv > EXPLOIT_CAP:
+                scale = EXPLOIT_CAP / tv
+                w = w0 + scale * (w - w0)
     return w
 
 
@@ -127,6 +141,13 @@ class Bot(LegacyBot):
             else None
         )
         self.hist = profile(continuous)
+        self.decay = float(C["model"]["decay"])
+        self.muck_count = 0
+        self.muck_total = 0
+        self.showdown_wins = 0
+        self.showdown_total = 0
+        self.opp_bet_facing = 0
+        self.opp_bet_folded = 0
         if history_blueprint:
             self.rich = np.load(DEST if adversarial else PATH)["avg"]
         else:
@@ -181,6 +202,7 @@ class Bot(LegacyBot):
         *,
         opponent_hole: tuple[int, int] | None = None,
         board: tuple[int, ...] | None = None,
+        bot_hole: tuple[int, int] | None = None,
     ) -> None:
         """Commit observations only after a complete legal hand."""
         s = INITIAL
@@ -205,6 +227,12 @@ class Bot(LegacyBot):
                         )
                 capture(change, s, x)
                 sizing.record_bet(bets, signal_change, s, x)
+                # Track opponent fold rate to bets for blueprint adaptation
+                cost, _ = limits(s)
+                if cost > 0:
+                    self.opp_bet_facing += 1
+                    if x == -1:
+                        self.opp_bet_folded += 1
             s = child
         if s[3] != 4:
             raise ValueError("incomplete hand")
@@ -222,6 +250,18 @@ class Bot(LegacyBot):
                 isinstance(x, (int, np.integer)) and 0 <= x < 52 for x in cards
             ):
                 raise ValueError("invalid showdown cards")
+            self.muck_total += 1
+            # Track showdown result if we know both hole cards
+            if bot_hole is not None:
+                d_show = np.zeros(9, np.int64)
+                d_show[0], d_show[1] = bot_hole
+                d_show[2], d_show[3] = opponent_hole
+                d_show[4:4 + len(board)] = board
+                r0 = rank(d_show, 0)
+                r1 = rank(d_show, 1)
+                self.showdown_total += 1
+                if r0 > r1:
+                    self.showdown_wins += 1
             if self.signal is not None:
                 sizing.reveal(
                     signal_change,
@@ -240,6 +280,11 @@ class Bot(LegacyBot):
                         np.asarray(board, dtype=np.int64),
                         self.eq,
                     )
+        if s[3] == 4 and opponent_hole is None and board is None:
+            # Opponent reached showdown but mucked - cards never revealed.
+            # Selective showdown biases range estimates toward shown hands.
+            self.muck_count += 1
+            self.muck_total += 1
         if self.learn_cycle and event[2]:
             cycle.learn(change, event, 1.0, cycle.FOLD_WEIGHT)
         super().observe(history, seat)
@@ -247,6 +292,7 @@ class Bot(LegacyBot):
             self.signal += signal_change
         if self.learn_shift:
             shift.advance(self.hist, change, (0.0, 0.0))
+        self.hist *= self.decay
         self.hist += change
         self.last_key = None
 
@@ -290,6 +336,23 @@ class Bot(LegacyBot):
                 )
             w = solve(s, w, self.avg, data, b, IT, self.rich, h)
             if self.mode == 2:
+                # Blueprint adaptation: shift toward aggression when opponent overfolds
+                if self.opp_bet_facing > 5:
+                    opp_fold_rate = self.opp_bet_folded / self.opp_bet_facing
+                    if opp_fold_rate > 0.65:
+                        shift = min(0.15, (opp_fold_rate - 0.65) / 0.35 * 0.15)
+                        w[0] = max(0.0, w[0] - shift)
+                        bet_mass = w[2:].sum()
+                        if bet_mass > 0:
+                            w[2:] = w[2:] + shift * (w[2:] / bet_mass)
+                    elif opp_fold_rate < 0.25:
+                        shift = min(0.10, (0.25 - opp_fold_rate) / 0.25 * 0.10)
+                        bet_mass = w[2:].sum()
+                        move = min(shift, bet_mass)
+                        if bet_mass > 0:
+                            w[2:] = w[2:] - shift * (w[2:] / bet_mass)
+                        w[0] = min(1.0, w[0] + shift)
+                w0 = w.copy()
                 w = exploit(w, s, d, a, self.eq, self.stats, self.hist)
                 w = defend(s, d, a, hist, b, self.table, w)
                 if self.signal is not None:
@@ -308,6 +371,40 @@ class Bot(LegacyBot):
                                 self.signal,
                                 self.cycle_mode,
                             )
+                        # Adaptive safety floor: lower when opponent is exploitable (folds a lot)
+                        if self.opp_bet_facing > 10:
+                            opp_fold_rate = self.opp_bet_folded / self.opp_bet_facing
+                            adaptive_floor = SAFETY_FLOOR * (1.0 - opp_fold_rate)
+                            adaptive_floor = max(0.05, min(0.30, adaptive_floor))
+                        else:
+                            adaptive_floor = SAFETY_FLOOR
+                        if adaptive_floor > 0:
+                            w = (1.0 - adaptive_floor) * w + adaptive_floor * w0
+                        if EXPLOIT_CAP > 0:
+                            tv = 0.5 * np.abs(w - w0).sum()
+                            if tv > EXPLOIT_CAP:
+                                scale = EXPLOIT_CAP / tv
+                                w = w0 + scale * (w - w0)
+                        # Adaptive mix: trust blueprint more when losing showdowns
+                        if self.showdown_total > 10:
+                            win_rate = self.showdown_wins / self.showdown_total
+                            if win_rate < 0.40:
+                                w = 0.80 * w + 0.20 * w0
+                            elif win_rate > 0.60:
+                                w = 0.95 * w + 0.05 * w0
+                        # Counter-exploitation detection: reduce exploit cap when losing
+                        if self.showdown_total > 20:
+                            win_rate = self.showdown_wins / self.showdown_total
+                            if win_rate < 0.35:
+                                effective_cap = EXPLOIT_CAP * 0.5
+                            elif win_rate < 0.45:
+                                effective_cap = EXPLOIT_CAP * 0.75
+                            else:
+                                effective_cap = EXPLOIT_CAP
+                            tv = 0.5 * np.abs(w - w0).sum()
+                            if tv > effective_cap:
+                                scale = effective_cap / tv
+                                w = w0 + scale * (w - w0)
         else:
             w = strategy(
                 s,
@@ -329,4 +426,37 @@ class Bot(LegacyBot):
                 self.learn_catch,
                 self.cycle_mode,
             )
+        # Muck-rate adjustment: opponents who muck frequently hide weak hands,
+        # so shown-card range estimates are biased strong. Shift probability
+        # from fold toward raise in proportion to the observed muck rate.
+        muck_rate = self.muck_count / max(1, self.muck_total)
+        if muck_rate > 0.0:
+            xs = actions(s)
+            if len(xs) >= 2 and xs[0] == -1 and xs[-1] > 0:
+                shift = 0.1 * muck_rate
+                move = min(shift, w[0])
+                if move > 0:
+                    w[0] -= move
+                    w[-1] += move
+        # Bet-size sensitivity: when facing a bet far outside abstract sizes,
+        # adjust based on actual pot odds rather than abstract raise sizes.
+        xs2 = actions(s)
+        cost2, lo2 = limits(s)
+        if cost2 > 0 and len(xs2) >= 3 and xs2[-2] > 0:
+            max_abstract_raise = xs2[-2]
+            if cost2 > max_abstract_raise * 1.5:
+                raise_mass = w[2:].sum() if len(w) > 2 else 0
+                if raise_mass > 0:
+                    shift = min(0.15, raise_mass)
+                    w[2:] = w[2:] - shift * (w[2:] / raise_mass)
+                    w[0] = min(1.0, w[0] + shift)
+            elif cost2 < max_abstract_raise * 0.5 and lo2:
+                fold_mass = w[0]
+                call_mass = w[1] if len(w) > 1 else 0
+                move = min(0.10, fold_mass + call_mass * 0.5)
+                if move > 0:
+                    w[0] = max(0.0, w[0] - move * 0.7)
+                    if len(w) > 1:
+                        w[1] = max(0.0, w[1] - move * 0.3)
+                    w[-1] = min(1.0, w[-1] + move)
         return int(actions(s)[choose(w)])

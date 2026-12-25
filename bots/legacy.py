@@ -120,6 +120,7 @@ class LegacyBot:
         self.centers = np.load(ROOT / "cards.npz")["centers"]
         self.last_key = None
         self.stats = np.zeros((4, 2))
+        self.decay = float(C["model"]["decay"])
         self.eq = np.load(ROOT / "cards.npz")["eq"]
         self.rng = np.random.default_rng(seed)
         s = step(step(INITIAL, 0), 0)
@@ -141,6 +142,7 @@ class LegacyBot:
         seen = np.zeros(4, np.int64)
         raiser = -1
         cbet = False
+        self.stats *= self.decay
         for x in history:
             if s[2] != seat:
                 record(self.stats, seen, s, x, cbet)

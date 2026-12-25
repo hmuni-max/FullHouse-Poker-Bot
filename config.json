@@ -40,8 +40,8 @@
     "act_cap": 2
   },
   "solve": {
-    "worlds": 24,
-    "range_samples": 6,
+    "worlds": 48,
+    "range_samples": 12,
     "iterations": 8,
     "prior": 4,
     "mix": 0.45,
@@ -51,7 +51,7 @@
     "batch": 512
   },
   "model": {
-    "minimum": 60,
+    "minimum": 20,
     "z": 2.576,
     "cap": 0.18,
     "loose": 0.78,
@@ -64,7 +64,10 @@
     "selective": 0.25,
     "strong": 0.68,
     "continue_min": 0.59,
-    "trap": 0.77
+    "trap": 0.77,
+    "decay": 0.995,
+    "safety_floor": 0.15,
+    "exploit_cap": 0.30
   },
   "evaluation": {
     "pairs": 100000,
@@ -561,12 +564,12 @@
     ],
     "ridge": 0.4,
     "observations": [
-      9,
-      28
+      6,
+      16
     ],
     "large_observations": [
-      4,
-      14
+      3,
+      8
     ],
     "variation": [
       0.09,
@@ -606,12 +609,12 @@
     "max_total": 50,
     "max_size": 1.1,
     "opportunities": [
-      12,
-      32
+      8,
+      20
     ],
     "ordinary_bets": [
-      3,
-      10
+      2,
+      6
     ],
     "fold_rates": [
       0.38,
@@ -649,8 +652,8 @@
       0.65
     ],
     "observations": [
-      10,
-      28
+      6,
+      16
     ],
     "mix": 0.94,
     "preflop": [

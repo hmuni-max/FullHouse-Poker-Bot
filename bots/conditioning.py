@@ -28,7 +28,7 @@ from bots.ranges import (
     nearest,
     prior,
 )
-from engine import INITIAL, State, jit, limits, rank
+from engine import INITIAL, State, jit, limits, rank, STACK
 from settings import B, C
 
 F = C["conditioning"]
@@ -200,22 +200,36 @@ def exploit(w, s, d, a, eq, stats, hist):
         return adjust(w, s, d, eq, stats, int(a[0, AGGRESSOR]) - 1)
     xs = actions(s)
     strength = eq[pre(d[p * 2], d[p * 2 + 1])] if not r else equity(d, p, r, int(B[0]))
+    # Position adjustments: button more aggressive (positional advantage postflop),
+    # BB more cautious (out of position postflop).
+    pos_push = PUSH - 0.03 if p == 0 else PUSH + 0.03
+    pos_value = VALUE - 0.03 if p == 0 else VALUE + 0.03
+    # Stack-to-pot ratio adjustment: short stacks commit more, deep stacks play carefully
+    eff_stack = min(STACK - s[0], STACK - s[1])
+    pot = s[0] + s[1]
+    spr = eff_stack / max(1.0, pot)
+    if spr < 2.0:
+        pos_push = pos_push - 0.05
+        pos_value = pos_value - 0.03
+    elif spr > 5.0:
+        pos_push = pos_push + 0.05
+        pos_value = pos_value + 0.03
     if over > RARE or rate > WIDE:
         j = 1
         if cost and strength < max(cost / (2 * high) + CUSHION * (1 - rate), MIN_OPEN):
             j = 0
-        elif lo and strength > PUSH and cost:
+        elif lo and strength > pos_push and cost:
             j = len(xs) - 1
     elif cost and s != INITIAL:
         cutoff = (
-            VALUE - CUSHION * rate if not lo or repeated else RAISE - CUSHION * rate
+            pos_value - CUSHION * rate if not lo or repeated else RAISE - CUSHION * rate
         )
         j = 0 if strength < cutoff else 1
         if strength > PREMIUM and lo:
             j = translate(s, 3 * high)
     elif s == INITIAL:
         j = translate(s, 4)
-    elif strength > VALUE and lo:
+    elif strength > pos_value and lo:
         j = translate(s, 3 * high)
     else:
         j = 1

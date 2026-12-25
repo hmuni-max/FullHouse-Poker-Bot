@@ -484,7 +484,7 @@ def leg(
 
 
 @jit
-def rollout(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich):
+def rollout(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich, decay=1.0):
     signal = sizing.empty(
         variant
         in (
@@ -532,18 +532,35 @@ def rollout(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich):
     rewards = np.zeros((len(ARMS), 2))
     out = np.empty(n)
     for i in range(n):
-        if i % EP == 0:
-            signal[:] = 0.0
-            stats[:] = 0.0
-            hist[:] = 0.0
-            counts[:] = 0.0
-            rewards[:] = 0.0
         if k == 6:
             style = arm(rewards)
         d = deal(seed + i)
-        delta = np.zeros((4, 2))
+        delta0 = np.zeros((4, 2))
+        delta1 = np.zeros((4, 2))
         events = np.zeros((4, 4))
-        sizes = profile(
+        sizes0 = profile(
+            variant
+            in (
+                CONTINUOUS,
+                PREDICTIVE,
+                PRESSURE,
+                WIDE,
+                GUARD,
+                CATCH,
+                SHIFT,
+                REACTIVE,
+                PROBE,
+                RESIZE,
+                RESPOND,
+                COUNTER,
+                FINAL,
+                RESILIENT,
+                BALANCED,
+                CONTEXT,
+                RELATIVE,
+            )
+        )
+        sizes1 = profile(
             variant
             in (
                 CONTINUOUS,
@@ -603,9 +620,9 @@ def rollout(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich):
                     hist,
                     counts,
                     style,
-                    delta,
+                    delta0 if seat == 0 else delta1,
                     events,
-                    sizes,
+                    sizes0 if seat == 0 else sizes1,
                     theta,
                     (i % EP) / EP,
                     signal
@@ -654,7 +671,6 @@ def rollout(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich):
                 )
                 / 2
             )
-        out[i] = net
         if variant < 2 or variant in (
             CONTINUOUS,
             PREDICTIVE,
@@ -674,9 +690,21 @@ def rollout(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich):
             CONTEXT,
             RELATIVE,
         ):
+            stats *= decay
+            stats += delta0
+            stats *= decay
+            stats += delta1
+            hist *= decay
+            hist += sizes0
+            hist *= decay
+            hist += sizes1
             signal += signal_change
-            stats += delta
-            hist += sizes
+            signal_change[:] = 0
+            delta0[:] = 0
+            delta1[:] = 0
+            sizes0[:] = 0
+            sizes1[:] = 0
+        out[i] = net
         counts += events
         if k == 6:
             rewards[style, 0] += 1
@@ -685,7 +713,7 @@ def rollout(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich):
 
 
 @jit
-def session(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich):
-    return rollout(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich)[
-        :3
-    ]
+def session(k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich, decay=1.0):
+    return rollout(
+        k, variant, seed, n, style, theta, avg, c, eq, bands, table, rich, decay
+    )[:3]
