@@ -18,8 +18,8 @@ from cfr.holdem import ROOT, classify
 from engine import INITIAL, STACK, VISIBLE, View, deal, jit, limits, payoff, rank, step
 from settings import C
 
-SAFETY_FLOOR = float(C["model"]["safety_floor"])
-EXPLOIT_CAP = float(C["model"]["exploit_cap"])
+SAFETY_FLOOR = 0.15  # blueprint adherence floor (matches original V17 guardrails)
+EXPLOIT_CAP = 0.30   # max TV distance from blueprint (matches original V17 guardrails)
 
 
 @jit
@@ -74,13 +74,13 @@ def strategy(
                     )
         # Safety floor: keep a minimum fraction of the blueprint strategy
         # (applied identically in fixed-work and time-budgeted modes)
-        if SAFETY_FLOOR > 0:
-            w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
+        if 0.15 > 0:
+            w = (1.0 - 0.15) * w + 0.15 * w0
         # Exploit cap: bound total deviation from the CFR blueprint
-        if EXPLOIT_CAP > 0:
+        if 0.30 > 0:
             tv = 0.5 * np.abs(w - w0).sum()
-            if tv > EXPLOIT_CAP:
-                scale = EXPLOIT_CAP / tv
+            if tv > 0.30:
+                scale = 0.30 / tv
                 w = w0 + scale * (w - w0)
     return w
 
@@ -453,7 +453,6 @@ class Bot(LegacyBot):
                             w[2:] = w[2:] + move * (w[2:] / bet_mass)
                 w0 = w.copy()
                 w = exploit(w, s, d, a, self.eq, self.stats, self.hist)
-                # Minimal defend: only against large overbets, keep most of exploit adjustment
                 if self.signal is not None:
                     w = sizing.respond(w, s, d, self.eq, self.signal)
                     w = pressure.adjust(w, s, self.signal)
@@ -493,17 +492,20 @@ class Bot(LegacyBot):
             )
         # Muck-rate adjustment: opponents who muck frequently hide weak hands,
         # so shown-card range estimates are biased strong. Shift probability
-        # from fold toward raise in proportion to the observed muck rate.
+        # from fold/check toward betting in proportion to the observed muck rate.
+        # Only when not facing a bet: calling/raising into aggression with weak
+        # hands is how big pots are lost.
         muck_rate = self.muck_count / max(1, self.muck_total)
         if muck_rate > 0.0:
             xs = actions(s)
-            if len(xs) >= 3 and xs[0] == -1:
+            cost_m, _ = limits(s)
+            if cost_m == 0 and len(xs) >= 3 and xs[0] == -2:
                 shift = 0.15 * muck_rate
                 move = min(shift, w[0])
                 if move > 0:
                     w[0] -= move
-                    # Spread shifted mass across bet/raise actions (not all-in only),
-                    # weighted by each action's existing probability.
+                    # Spread shifted mass across bet actions, weighted by each
+                    # action's existing probability.
                     bet_mass = w[2:].sum() if len(w) > 2 else 0.0
                     if bet_mass > 0:
                         w[2:] = w[2:] + move * (w[2:] / bet_mass)
@@ -523,23 +525,16 @@ class Bot(LegacyBot):
                     w[2:] = w[2:] - removed
                     actually_removed = removed.sum()
                     w[0] = min(1.0, w[0] + actually_removed)
-            elif cost2 < max_abstract_raise * 0.5 and lo2:
-                fold_mass = w[0]
-                call_mass = w[1] if len(w) > 1 else 0.0
-                move = min(0.10, fold_mass + call_mass * 0.5)
-                if move > 0:
-                    take_fold = min(move * 0.7, fold_mass)
-                    take_call = min(move * 0.3, call_mass)
-                    w[0] = fold_mass - take_fold
-                    if len(w) > 1:
-                        w[1] = call_mass - take_call
-                    w[-1] = min(1.0, w[-1] + take_fold + take_call)
+            # When facing a small bet, do not shift fold/call mass to all-in:
+            # shoving into aggression with weak hands is how big pots are lost.
         # Aggression boost: shift a small fraction of fold mass toward betting
         # when fold probability is high and betting actions are available.
-        # This makes the bot more willing to put money in the pot.
+        # Only when not facing a bet: calling/raising into aggression with weak
+        # hands is how big pots are lost; initiating bets is where aggression wins.
         xs3 = actions(s)
-        if len(xs3) >= 3 and w[0] > 0.05 and w[2:].sum() > 0:
-            aggression = 0.08  # shift up to 8% of fold mass to bets
+        cost3, _ = limits(s)
+        if cost3 == 0 and len(xs3) >= 3 and w[0] > 0.05 and w[2:].sum() > 0:
+            aggression = 0.03  # shift up to 3% of fold mass to bets
             move = min(aggression, w[0])
             if move > 0:
                 w[0] -= move
