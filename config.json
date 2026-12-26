@@ -53,7 +53,7 @@
   "model": {
     "minimum": 20,
     "z": 2.576,
-    "cap": 0.18,
+    "cap": 0.50,
     "loose": 0.78,
     "passive": 0.22,
     "aggressive": 0.62,
@@ -66,8 +66,8 @@
     "continue_min": 0.59,
     "trap": 0.77,
     "decay": 0.995,
-    "safety_floor": 0.15,
-    "exploit_cap": 0.30
+    "safety_floor": 0.02,
+    "exploit_cap": 1.0
   },
   "evaluation": {
     "pairs": 100000,
@@ -440,7 +440,7 @@
       "noise": 0.018,
       "post_samples": 64,
       "percentile": 0.82,
-      "mix": 0.94,
+      "mix": 0.40,
       "pot_limit": 0.45
     },
     "holdout": {
@@ -655,7 +655,7 @@
       6,
       16
     ],
-    "mix": 0.94,
+    "mix": 0.40,
     "preflop": [
       0.42,
       0.39,

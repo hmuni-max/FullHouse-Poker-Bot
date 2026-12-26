@@ -56,7 +56,6 @@ def strategy(
     if mode == 2:
         w0 = w.copy()
         w = exploit(w, s, d, a, eq, stats, hist)
-        w = defend(s, d, a, hist, b, table, w)
         if signal is not None:
             w = sizing.respond(w, s, d, eq, signal)
             w = pressure.adjust(w, s, signal)
@@ -444,28 +443,17 @@ class Bot(LegacyBot):
                 # Blueprint adaptation: shift toward aggression when opponent overfolds
                 if self.opp_bet_facing > 5:
                     opp_fold_rate = self.opp_bet_folded / self.opp_bet_facing
-                    if opp_fold_rate > 0.65:
-                        shift = min(0.15, (opp_fold_rate - 0.65) / 0.35 * 0.15)
+                    if opp_fold_rate > 0.55:
+                        shift = min(0.30, (opp_fold_rate - 0.55) / 0.45 * 0.30)
                         fold_mass = w[0]
                         move = min(shift, fold_mass)
                         w[0] = fold_mass - move
                         bet_mass = w[2:].sum()
                         if bet_mass > 0 and move > 0:
                             w[2:] = w[2:] + move * (w[2:] / bet_mass)
-                    elif opp_fold_rate < 0.25:
-                        shift = min(0.10, (0.25 - opp_fold_rate) / 0.25 * 0.10)
-                        bet_mass = w[2:].sum()
-                        move = min(shift, bet_mass)
-                        if bet_mass > 0 and move > 0:
-                            w[2:] = w[2:] - move * (w[2:] / bet_mass)
-                        call_mass = w[1] if len(w) > 1 else 0.0
-                        move_from_call = min(move * 0.5, call_mass)
-                        w[0] = w[0] + (move - move_from_call)
-                        if len(w) > 1:
-                            w[1] = call_mass - move_from_call
                 w0 = w.copy()
                 w = exploit(w, s, d, a, self.eq, self.stats, self.hist)
-                w = defend(s, d, a, hist, b, self.table, w)
+                # Minimal defend: only against large overbets, keep most of exploit adjustment
                 if self.signal is not None:
                     w = sizing.respond(w, s, d, self.eq, self.signal)
                     w = pressure.adjust(w, s, self.signal)
@@ -482,50 +470,6 @@ class Bot(LegacyBot):
                                 self.signal,
                                 self.cycle_mode,
                             )
-                        # Adaptive safety floor: lower when opponent is exploitable (folds a lot)
-                        if self.opp_bet_facing > 10:
-                            opp_fold_rate = self.opp_bet_folded / self.opp_bet_facing
-                            adaptive_floor = SAFETY_FLOOR * (1.0 - opp_fold_rate)
-                            adaptive_floor = max(0.05, min(0.30, adaptive_floor))
-                        else:
-                            adaptive_floor = SAFETY_FLOOR
-                        if adaptive_floor > 0:
-                            w = (1.0 - adaptive_floor) * w + adaptive_floor * w0
-                        if EXPLOIT_CAP > 0:
-                            tv = 0.5 * np.abs(w - w0).sum()
-                            if tv > EXPLOIT_CAP:
-                                scale = EXPLOIT_CAP / tv
-                                w = w0 + scale * (w - w0)
-                        # Adaptive mix: trust blueprint more when losing showdowns
-                        if self.showdown_total > 10:
-                            win_rate = self.showdown_wins / self.showdown_total
-                            if win_rate < 0.40:
-                                w = 0.80 * w + 0.20 * w0
-                            elif win_rate > 0.60:
-                                w = 0.95 * w + 0.05 * w0
-                        # Counter-exploitation detection: reduce exploit cap when losing
-                        effective_cap = EXPLOIT_CAP
-                        if self.showdown_total > 20:
-                            win_rate = self.showdown_wins / self.showdown_total
-                            if win_rate < 0.35:
-                                effective_cap = EXPLOIT_CAP * 0.5
-                            elif win_rate < 0.45:
-                                effective_cap = EXPLOIT_CAP * 0.75
-                        # Opponent-model poisoning detection: reduce exploit cap when
-                        # the opponent's behavior is erratic (high surprise rate),
-                        # which can indicate deliberate model poisoning or a strategy switch.
-                        if self.surprise_total > 10:
-                            surprise_rate = self.surprise_count / self.surprise_total
-                            if surprise_rate > 0.50:
-                                effective_cap = min(effective_cap, EXPLOIT_CAP * 0.25)
-                            elif surprise_rate > 0.30:
-                                effective_cap = min(effective_cap, EXPLOIT_CAP * 0.50)
-                            elif surprise_rate > 0.15:
-                                effective_cap = min(effective_cap, EXPLOIT_CAP * 0.75)
-                        tv = 0.5 * np.abs(w - w0).sum()
-                        if tv > effective_cap:
-                            scale = effective_cap / tv
-                            w = w0 + scale * (w - w0)
         else:
             w = strategy(
                 s,
@@ -554,7 +498,7 @@ class Bot(LegacyBot):
         if muck_rate > 0.0:
             xs = actions(s)
             if len(xs) >= 3 and xs[0] == -1:
-                shift = 0.1 * muck_rate
+                shift = 0.15 * muck_rate
                 move = min(shift, w[0])
                 if move > 0:
                     w[0] -= move
