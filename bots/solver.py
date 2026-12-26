@@ -534,6 +534,20 @@ class Bot(LegacyBot):
                     if len(w) > 1:
                         w[1] = call_mass - take_call
                     w[-1] = min(1.0, w[-1] + take_fold + take_call)
+        # Aggression boost: shift a small fraction of fold mass toward betting
+        # when fold probability is high and betting actions are available.
+        # This makes the bot more willing to put money in the pot.
+        xs3 = actions(s)
+        if len(xs3) >= 3 and w[0] > 0.05 and w[2:].sum() > 0:
+            aggression = 0.08  # shift up to 8% of fold mass to bets
+            move = min(aggression, w[0])
+            if move > 0:
+                w[0] -= move
+                bet_mass = w[2:].sum()
+                if bet_mass > 0:
+                    w[2:] = w[2:] + move * (w[2:] / bet_mass)
+                else:
+                    w[-1] += move
         # Normalize: clip negatives and rescale to sum 1.0 as a final safety net.
         w = np.clip(w, 0.0, None)
         total = w.sum()
