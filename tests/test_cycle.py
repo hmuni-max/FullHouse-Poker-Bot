@@ -9,7 +9,7 @@ from bots import cycle
 from bots.commitment import DRIFT, capture, profile
 from bots.solver import Bot
 from cfr.holdem import ROOT
-from engine import INITIAL, deal, step
+from engine import INITIAL, STACK, deal, step
 from eval.cycle_probe import CFG, mask, winners
 from eval.live import CYCLE, EP, SHIFT, hunter, params, rollout
 
@@ -46,18 +46,18 @@ class Training(unittest.TestCase):
         t[12] = t[16] = t[17] = 1.1
         t[18] = 0.0
         eq = params()[2]
-        s = step(step(INITIAL, 4), 0)
+        s, _ = step(step(INITIAL, 4, STACK)[0], 0, STACK)
         for i in (0, 49, 50, 99, 100, 124, 125, 199, 200, 499):
             x = hunter(s, deal(55), eq, t, i / EP, np.zeros((4, 4)), True)
             self.assertEqual(x > 0, not expected[i])
-            step(s, x)
+            step(s, x, STACK)
 
 
 class Defense(unittest.TestCase):
     def test_respond_to_recent_play(self):
         h = profile()
-        state = step(step(INITIAL, 4), 0)
-        faced = step(state, 8)
+        state, _ = step(step(INITIAL, 4, STACK)[0], 0, STACK)
+        faced, _ = step(state, 8, STACK)
         for i in range(100):
             capture(h, state, 54 if i % 7 == 0 else 0)
             capture(h, faced, 68 if i % 3 == 0 else 0)
@@ -77,8 +77,8 @@ class Defense(unittest.TestCase):
         from bots.legacy import reseed
         from engine import limits
 
-        s = step(step(INITIAL, 4), 0)
-        faced = step(s, 8)
+        s, _ = step(step(INITIAL, 4, STACK)[0], 0, STACK)
+        faced, _ = step(s, 8, STACK)
         h = profile()
         for i in range(100):
             capture(h, s, 54 if i % 5 == 0 else 0)
@@ -90,13 +90,13 @@ class Defense(unittest.TestCase):
         self.assertGreater(cycle.evidence(h, 0.26)[1], cycle.evidence(h, 0.42)[1])
         forced = np.zeros(len(actions(s)))
         forced[0] = 1.0
-        out = cycle.counter(forced.copy(), step(s, 54), h, 0.26, 0.55)
+        out = cycle.counter(forced.copy(), step(s, 54, STACK)[0], h, 0.26, 0.55)
         self.assertGreater(out[2], 0.0)
         self.assertAlmostEqual(out.sum(), 1.0)
         d = deal(451)
         for state in [
             s,
-            *[step(s, x) for x in (12, 33, 43, 54, 76, 90, 107, 140, 189, 200)],
+            *[step(s, x, STACK)[0] for x in (12, 33, 43, 54, 76, 90, 107, 140, 189, 200)],
         ]:
             hole = 2 * (1 - state[2])
             hidden = d.copy()

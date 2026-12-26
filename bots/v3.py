@@ -12,8 +12,11 @@ from bots.ranges import AGGRESSOR, opening, posterior, replay
 from cfr.core import choose, policy
 from cfr.history import PATH, from_line, index
 from cfr.holdem import ROOT, classify, key
-from engine import INITIAL, VISIBLE, View, deal, jit, step
+from engine import INITIAL, STACK, VISIBLE, View, deal, jit, step
 from settings import C
+
+SAFETY_FLOOR = float(C["model"]["safety_floor"])
+EXPLOIT_CAP = float(C["model"]["exploit_cap"])
 
 
 @jit
@@ -38,7 +41,17 @@ def decide(s, d, a, b, avg, centers, eq, bands, table, stats, mode, rich=None):
         else:
             w = solve(s, w, avg, data, b, IT, rich, h)
     if mode == 2:
+        w0 = w.copy()
         w = adjust(w, s, d, eq, stats, int(a[0, AGGRESSOR]) - 1)
+        # Safety floor: keep at least 15% of blueprint strategy
+        if SAFETY_FLOOR > 0:
+            w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
+        # Exploit cap: bound total deviation from blueprint at 30%
+        if EXPLOIT_CAP > 0:
+            tv = 0.5 * np.abs(w - w0).sum()
+            if tv > EXPLOIT_CAP:
+                scale = EXPLOIT_CAP / tv
+                w = w0 + scale * (w - w0)
     return w
 
 
@@ -61,7 +74,7 @@ class Bot(LegacyBot):
         self.rich = np.load(PATH)["avg"] if history_blueprint else None
         with np.load(ROOT / "matchups.npz") as f:
             self.bands, self.table = f["bands"], f["table"]
-        s = step(step(INITIAL, 0), 0)
+        s, _ = step(step(INITIAL, 0, STACK)[0], 0, STACK)
         a = replay((0, 0), s)
         d = deal(seed)
         decide(
@@ -128,7 +141,15 @@ class Bot(LegacyBot):
                 )
             w = solve(s, w, self.avg, data, b, IT, self.rich, h)
             if self.mode == 2:
+                w0 = w.copy()
                 w = adjust(w, s, d, self.eq, self.stats, int(a[0, AGGRESSOR]) - 1)
+                if SAFETY_FLOOR > 0:
+                    w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
+                if EXPLOIT_CAP > 0:
+                    tv = 0.5 * np.abs(w - w0).sum()
+                    if tv > EXPLOIT_CAP:
+                        scale = EXPLOIT_CAP / tv
+                        w = w0 + scale * (w - w0)
         else:
             w = decide(
                 s,

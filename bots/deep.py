@@ -22,7 +22,7 @@ IT = D["iterations"]
 @jit
 def response(s: State, x: int) -> int:
     """One representative legal re-raise, or a bet after a first check."""
-    child = step(s, x)
+    child, _ = step(s, x, STACK)
     if child[3] != s[3]:
         return 0
     lo = limits(child)[1]
@@ -45,7 +45,7 @@ def solve(s, base, avg, data, hero, it, rich=None, h=START):
         if x < 0:
             continue
         sizes[j] = response(s, x)
-        child = step(s, x)
+        child, _ = step(s, x, STACK)
         if child[3] != s[3]:
             continue
         child_h = advance(s, h, x, child)
@@ -59,7 +59,7 @@ def solve(s, base, avg, data, hero, it, rich=None, h=START):
             opp[j, k, 1] = PRIOR * w[1]
             opp[j, k, 2] = PRIOR * w[2:].sum()
         if sizes[j]:
-            facing = step(child, sizes[j])
+            facing, _ = step(child, sizes[j], STACK)
             facing_h = advance(child, child_h, sizes[j], facing)
             row = (
                 avg[key(facing, hero)]

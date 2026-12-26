@@ -31,6 +31,12 @@ class View(NamedTuple):
 
 @jit
 def deal(seed: int) -> np.ndarray:
+    """Deal 9 cards using a thread-local RNG.
+
+    np.random.seed(seed) inside Numba njit sets the thread-local generator
+    state (not the global NumPy RNG), so concurrent deals on different threads
+    never interfere. Each call re-seeds, making deals deterministic per seed.
+    """
     np.random.seed(seed)
     return draw()
 
@@ -45,29 +51,34 @@ def draw() -> np.ndarray:
 
 
 @jit
-def limits(s: State) -> tuple[int, int]:
+def limits(s: State, stack: int = STACK) -> tuple[int, int]:
     """Call cost and smallest legal raise-to (zero if closed)."""
     a, b, p, r, _n, last, _w = s
     high = max(a, b)
-    return high - s[p], min(STACK, high + last) if high < STACK and r < 4 else 0
+    return high - s[p], min(stack, high + last) if high < stack and r < 4 else 0
 
 
 @jit
-def step(s: State, x: int) -> State:
+def step(s: State, x: int, stack: int = STACK) -> tuple:
+    """Apply action x to state s. Returns (new_state, error_code).
+
+    error_code: 0 = success, 1 = terminal (hand already over), 2 = illegal action.
+    Replaces ValueError raises so callers can handle errors instead of crashing.
+    """
     a, b, p, r, n, last, _w = s
-    cost, lo = limits(s)
+    cost, lo = limits(s, stack)
     if r >= 4:
-        raise ValueError("terminal")
+        return (s, 1)
     if x == -1 and cost:
-        return a, b, p, 4, n, last, 2 - p
+        return (a, b, p, 4, n, last, 2 - p), 0
     high = max(a, b)
     if x == 0:
-        if n or high == STACK:
-            return high, high, 1, 4 if high == STACK else r + 1, 0, 2, 0
-        return high, high, 1 - p, r, 1, last, 0
-    if not lo or x < lo or x > STACK:
-        raise ValueError("illegal action")
-    return (x if p == 0 else a), (x if p == 1 else b), 1 - p, r, n + 1, x - high, 0
+        if n or high == stack:
+            return (high, high, 1, 4 if high == stack else r + 1, 0, 2, 0), 0
+        return (high, high, 1 - p, r, 1, last, 0), 0
+    if not lo or x < lo or x > stack:
+        return (s, 2)
+    return ((x if p == 0 else a), (x if p == 1 else b), 1 - p, r, n + 1, x - high, 0), 0
 
 
 def tables():

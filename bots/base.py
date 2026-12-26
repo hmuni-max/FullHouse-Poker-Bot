@@ -44,6 +44,10 @@ def sample(d: np.ndarray, p: int, r: int) -> np.ndarray:
 def equity(d: np.ndarray, p: int, r: int, count: int) -> float:
     if r == 3:
         return equity_river(d, p)
+    if r == 2:
+        return equity_turn(d, p)
+    if r == 1:
+        return equity_flop(d, p, count)
     acc = 0.0
     for _ in range(count):
         h = sample(d, p, r)
@@ -113,6 +117,125 @@ def equity_river(d: np.ndarray, p: int) -> float:
                 wins += 1.0
             elif a == b_rank:
                 wins += 0.5
+    return wins / total if total > 0 else 0.5
+
+
+@jit
+def equity_turn(d: np.ndarray, p: int) -> float:
+    """Exact turn equity: enumerate all C(46,2) opponent hole combinations
+    and all 44 possible river cards. Fully deterministic — no sampling noise."""
+    q = 1 - p
+    our_h0 = d[2 * p]
+    our_h1 = d[2 * p + 1]
+    b0 = d[4]
+    b1 = d[5]
+    b2 = d[6]
+    b3 = d[7]
+
+    seen = (
+        (1 << our_h0)
+        | (1 << our_h1)
+        | (1 << b0)
+        | (1 << b1)
+        | (1 << b2)
+        | (1 << b3)
+    )
+
+    our_hand = np.zeros(9, np.int64)
+    our_hand[2 * p] = our_h0
+    our_hand[2 * p + 1] = our_h1
+    our_hand[4] = b0
+    our_hand[5] = b1
+    our_hand[6] = b2
+    our_hand[7] = b3
+
+    wins = 0.0
+    total = 0
+    for i in range(52):
+        if seen & (1 << i):
+            continue
+        for j in range(i + 1, 52):
+            if seen & (1 << j):
+                continue
+            opp_seen = seen | (1 << i) | (1 << j)
+            opp_hand = np.zeros(9, np.int64)
+            opp_hand[2 * q] = i
+            opp_hand[2 * q + 1] = j
+            opp_hand[4] = b0
+            opp_hand[5] = b1
+            opp_hand[6] = b2
+            opp_hand[7] = b3
+            for k in range(52):
+                if opp_seen & (1 << k):
+                    continue
+                total += 1
+                our_hand[8] = k
+                opp_hand[8] = k
+                a = rank(our_hand, p)
+                b = rank(opp_hand, q)
+                if a > b:
+                    wins += 1.0
+                elif a == b:
+                    wins += 0.5
+    return wins / total if total > 0 else 0.5
+
+
+@jit
+def equity_flop(d: np.ndarray, p: int, count: int) -> float:
+    """Flop equity: exactly enumerate all C(47,2) opponent hole combinations,
+    then Monte Carlo the turn+river runout for each. Dramatically reduces
+    sampling noise vs joint sampling of holes and runout."""
+    q = 1 - p
+    our_h0 = d[2 * p]
+    our_h1 = d[2 * p + 1]
+    b0 = d[4]
+    b1 = d[5]
+    b2 = d[6]
+
+    seen = (1 << our_h0) | (1 << our_h1) | (1 << b0) | (1 << b1) | (1 << b2)
+
+    our_hand = np.zeros(9, np.int64)
+    our_hand[2 * p] = our_h0
+    our_hand[2 * p + 1] = our_h1
+    our_hand[4] = b0
+    our_hand[5] = b1
+    our_hand[6] = b2
+
+    wins = 0.0
+    total = 0
+    for i in range(52):
+        if seen & (1 << i):
+            continue
+        for j in range(i + 1, 52):
+            if seen & (1 << j):
+                continue
+            opp_seen = seen | (1 << i) | (1 << j)
+            opp_hand = np.zeros(9, np.int64)
+            opp_hand[2 * q] = i
+            opp_hand[2 * q + 1] = j
+            opp_hand[4] = b0
+            opp_hand[5] = b1
+            opp_hand[6] = b2
+            for _ in range(count):
+                # Sample turn and river without replacement from remaining cards
+                t = np.random.randint(52)
+                while opp_seen & (1 << t):
+                    t = np.random.randint(52)
+                r_seen = opp_seen | (1 << t)
+                river = np.random.randint(52)
+                while r_seen & (1 << river):
+                    river = np.random.randint(52)
+                total += 1
+                our_hand[7] = t
+                our_hand[8] = river
+                opp_hand[7] = t
+                opp_hand[8] = river
+                a = rank(our_hand, p)
+                b = rank(opp_hand, q)
+                if a > b:
+                    wins += 1.0
+                elif a == b:
+                    wins += 0.5
     return wins / total if total > 0 else 0.5
 
 

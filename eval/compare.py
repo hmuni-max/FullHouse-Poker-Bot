@@ -13,7 +13,7 @@ from bots.ranges import line, track
 from bots.v3 import decide, use_legacy
 from cfr.core import choose
 from cfr.holdem import ROOT, classify
-from engine import INITIAL, deal, jit, payoff, step
+from engine import INITIAL, STACK, deal, jit, payoff, step
 from eval.ladder import NAMES, E, play
 from eval.match import report
 from settings import C
@@ -40,7 +40,7 @@ def hand(d, seat, k, m, avg, c, eq, bands, table, stats):
         else:
             x = baseline(s, d, k)
         track(a, s, x, seat)
-        s = step(s, x)
+        s, _ = step(s, x, STACK)
     return payoff(s, d) * (1 - 2 * seat)
 
 

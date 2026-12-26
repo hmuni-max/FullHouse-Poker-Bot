@@ -15,7 +15,7 @@ from cfr.arena import DEST
 from cfr.core import choose, policy
 from cfr.history import PATH, from_line, index
 from cfr.holdem import ROOT, classify
-from engine import INITIAL, VISIBLE, View, deal, jit, limits, payoff, rank, step
+from engine import INITIAL, STACK, VISIBLE, View, deal, jit, limits, payoff, rank, step
 from settings import C
 
 SAFETY_FLOOR = float(C["model"]["safety_floor"])
@@ -126,6 +126,53 @@ class Bot(LegacyBot):
         self.learn_cycle = learn_cycle and self.learn_shift
         self.learn_probe_response = learn_probe_response and self.learn_cycle
         self.cycle_mode = 2 if self.learn_cycle else 0
+        # Report when requested features are silently disabled by the flag chain.
+        # This surfaces dependency mismatches instead of hiding them.
+        _requested = {
+            "learn_folds": learn_folds,
+            "learn_wide": learn_wide,
+            "learn_guard": learn_guard,
+            "learn_catch": learn_catch,
+            "learn_shift": learn_shift,
+            "learn_cycle": learn_cycle,
+            "learn_probe_response": learn_probe_response,
+            "learn_counter": learn_counter,
+            "learn_resilience": learn_resilience,
+            "learn_opening_context": learn_opening_context,
+            "relative_pressure": relative_pressure,
+        }
+        _effective = {
+            "learn_folds": learn_folds,
+            "learn_wide": self.learn_wide,
+            "learn_guard": self.learn_guard,
+            "learn_catch": self.learn_catch,
+            "learn_shift": self.learn_shift,
+            "learn_cycle": self.learn_cycle,
+            "learn_probe_response": self.learn_probe_response,
+            "learn_counter": learn_counter and self.learn_cycle,
+            "learn_resilience": learn_resilience and self.learn_cycle,
+            "learn_opening_context": learn_opening_context and self.learn_cycle,
+            "relative_pressure": relative_pressure and self.learn_cycle,
+        }
+        _dep_hint = {
+            "learn_wide": "learn_folds",
+            "learn_guard": "learn_wide, continuous, learn_sizing",
+            "learn_catch": "learn_guard",
+            "learn_shift": "learn_catch and mode==2",
+            "learn_cycle": "learn_shift",
+            "learn_probe_response": "learn_cycle",
+            "learn_counter": "learn_cycle",
+            "learn_resilience": "learn_cycle",
+            "learn_opening_context": "learn_cycle",
+            "relative_pressure": "learn_cycle",
+        }
+        for name in _requested:
+            if _requested[name] and not _effective[name]:
+                hint = _dep_hint.get(name, "")
+                print(
+                    f"WARNING: {name}=True requested but disabled by flag chain "
+                    f"(requires {hint}); effective value is {_effective[name]}."
+                )
         if self.learn_probe_response:
             self.cycle_mode = 4
             if learn_counter:
@@ -149,6 +196,13 @@ class Bot(LegacyBot):
         self.showdown_total = 0
         self.opp_bet_facing = 0
         self.opp_bet_folded = 0
+        # Opponent-model poisoning detection: track surprise rate (actions the
+        # model did not expect) and reduce exploit aggressiveness when the
+        # opponent's behavior becomes erratic, which can indicate deliberate
+        # model poisoning or a strategy switch.
+        self.surprise_count = 0
+        self.surprise_total = 0
+        self.last_opp_fold_rate = None
         self.model_path = model_path
         if model_path is not None:
             self.load_state(model_path)
@@ -160,7 +214,7 @@ class Bot(LegacyBot):
             self.rich = expand(self.avg)
         with np.load(ROOT / "matchups.npz") as f:
             self.bands, self.table = f["bands"], f["table"]
-        s = step(step(INITIAL, 0), 0)
+        s, _ = step(step(INITIAL, 0, STACK)[0], 0, STACK)
         a = replay((0, 0), s)
         d = deal(seed)
         strategy(
@@ -219,7 +273,7 @@ class Bot(LegacyBot):
         if seat not in (0, 1):
             raise ValueError("invalid seat")
         for x in history:
-            child = step(s, x)
+            child, _ = step(s, x, STACK)
             if s[2] != seat:
                 if self.learn_cycle:
                     cycle.remember(event, s, x)
@@ -237,6 +291,15 @@ class Bot(LegacyBot):
                     self.opp_bet_facing += 1
                     if x == -1:
                         self.opp_bet_folded += 1
+                # Detect abrupt fold-rate changes that may indicate opponent
+                # model poisoning or a mid-session strategy switch
+                if self.opp_bet_facing > 5:
+                    current_rate = self.opp_bet_folded / self.opp_bet_facing
+                    if self.last_opp_fold_rate is not None:
+                        self.surprise_total += 1
+                        if abs(current_rate - self.last_opp_fold_rate) > 0.30:
+                            self.surprise_count += 1
+                    self.last_opp_fold_rate = current_rate
             s = child
         if s[3] != 4:
             raise ValueError("incomplete hand")
@@ -314,6 +377,8 @@ class Bot(LegacyBot):
             showdown_total=np.array([self.showdown_total], dtype=np.int64),
             opp_bet_facing=np.array([self.opp_bet_facing], dtype=np.int64),
             opp_bet_folded=np.array([self.opp_bet_folded], dtype=np.int64),
+            surprise_count=np.array([self.surprise_count], dtype=np.int64),
+            surprise_total=np.array([self.surprise_total], dtype=np.int64),
         )
 
     def load_state(self, path: str) -> None:
@@ -328,6 +393,8 @@ class Bot(LegacyBot):
                 self.showdown_total = int(f["showdown_total"][0])
                 self.opp_bet_facing = int(f["opp_bet_facing"][0])
                 self.opp_bet_folded = int(f["opp_bet_folded"][0])
+                self.surprise_count = int(f["surprise_count"][0])
+                self.surprise_total = int(f["surprise_total"][0])
         except FileNotFoundError:
             pass
         except KeyError:
@@ -437,18 +504,28 @@ class Bot(LegacyBot):
                             elif win_rate > 0.60:
                                 w = 0.95 * w + 0.05 * w0
                         # Counter-exploitation detection: reduce exploit cap when losing
+                        effective_cap = EXPLOIT_CAP
                         if self.showdown_total > 20:
                             win_rate = self.showdown_wins / self.showdown_total
                             if win_rate < 0.35:
                                 effective_cap = EXPLOIT_CAP * 0.5
                             elif win_rate < 0.45:
                                 effective_cap = EXPLOIT_CAP * 0.75
-                            else:
-                                effective_cap = EXPLOIT_CAP
-                            tv = 0.5 * np.abs(w - w0).sum()
-                            if tv > effective_cap:
-                                scale = effective_cap / tv
-                                w = w0 + scale * (w - w0)
+                        # Opponent-model poisoning detection: reduce exploit cap when
+                        # the opponent's behavior is erratic (high surprise rate),
+                        # which can indicate deliberate model poisoning or a strategy switch.
+                        if self.surprise_total > 10:
+                            surprise_rate = self.surprise_count / self.surprise_total
+                            if surprise_rate > 0.50:
+                                effective_cap = min(effective_cap, EXPLOIT_CAP * 0.25)
+                            elif surprise_rate > 0.30:
+                                effective_cap = min(effective_cap, EXPLOIT_CAP * 0.50)
+                            elif surprise_rate > 0.15:
+                                effective_cap = min(effective_cap, EXPLOIT_CAP * 0.75)
+                        tv = 0.5 * np.abs(w - w0).sum()
+                        if tv > effective_cap:
+                            scale = effective_cap / tv
+                            w = w0 + scale * (w - w0)
         else:
             w = strategy(
                 s,

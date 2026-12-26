@@ -13,7 +13,7 @@ from cfr.arena import DEST
 from cfr.core import choose, policy
 from cfr.history import PATH, from_line, index
 from cfr.holdem import ROOT, classify
-from engine import INITIAL, VISIBLE, View, deal, jit, step
+from engine import INITIAL, STACK, VISIBLE, View, deal, jit, step
 from settings import C
 
 SAFETY_FLOOR = float(C["model"]["safety_floor"])
@@ -60,7 +60,7 @@ class Bot(LegacyBot):
             self.rich = expand(self.avg)
         with np.load(ROOT / "matchups.npz") as f:
             self.bands, self.table = f["bands"], f["table"]
-        s = step(step(INITIAL, 0), 0)
+        s, _ = step(step(INITIAL, 0, STACK)[0], 0, STACK)
         a = replay((0, 0), s)
         d = deal(seed)
         strategy(
@@ -101,7 +101,7 @@ class Bot(LegacyBot):
         if seat not in (0, 1):
             raise ValueError("invalid seat")
         for x in history:
-            child = step(s, x)
+            child, _ = step(s, x, STACK)
             if s[2] != seat:
                 capture(change, s, x)
             s = child

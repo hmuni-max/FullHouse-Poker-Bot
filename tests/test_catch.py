@@ -11,7 +11,7 @@ from bots.commitment import MEDIUM, OVER, profile
 from bots.legacy import reseed
 from bots.solver import Bot
 from cfr.holdem import ROOT
-from engine import INITIAL, deal, step
+from engine import INITIAL, STACK, deal, step
 from eval.catch import panels
 from eval.catch_probe import CFG, winners
 from eval.live import EP, GUARD, HUNTER, hunter, params, rollout
@@ -24,8 +24,8 @@ class Catcher(unittest.TestCase):
         self.h[1, :, 0] = [300, 200]
         self.h[1, :, MEDIUM] = [60, 50]
         self.h[1, :, OVER] = [60, 50]
-        self.flop = step(step(INITIAL, 4), 0)
-        self.facing = step(self.flop, 54)
+        self.flop = step(step(INITIAL, 4, STACK)[0], 0, STACK)[0]
+        self.facing = step(self.flop, 54, STACK)[0]
 
     def test_opportunities(self):
         self.assertEqual(guard.bluff_support(profile()), 0)
@@ -59,7 +59,7 @@ class Catcher(unittest.TestCase):
         d = deal(330)
         w = np.array([0.6, 0.4, 0.0, 0.0, 0.0, 0.0])
         for x in (12, 54, 190, 200):
-            s = step(self.flop, x)
+            s = step(self.flop, x, STACK)[0]
             masked = d.copy()
             masked[2:4] = 0
             masked[7:] = 0
@@ -88,7 +88,7 @@ class Catcher(unittest.TestCase):
         counts[1, 3] = 100
         x = hunter(self.flop, d, args[2], t, 1.0, counts)
         self.assertGreater(x, 0)
-        step(self.flop, x)
+        step(self.flop, x, STACK)
 
 
 class Evidence(unittest.TestCase):

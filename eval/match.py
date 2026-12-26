@@ -5,7 +5,7 @@ import time
 import numpy as np
 
 from bots.base import baseline
-from engine import INITIAL, deal, jit, payoff, step
+from engine import INITIAL, STACK, deal, jit, payoff, step
 
 
 @jit
@@ -16,7 +16,7 @@ def pairs(n: int, seed: int, a: int, b: int) -> np.ndarray:
         for seat in range(2):
             s = INITIAL
             while s[3] < 4:
-                s = step(s, baseline(s, d, a if s[2] == seat else b))
+                s, _ = step(s, baseline(s, d, a if s[2] == seat else b), STACK)
             out[i] += (1 - 2 * seat) * payoff(s, d) / 2
     return out
 

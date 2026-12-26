@@ -9,7 +9,7 @@ from abstraction.cards import actions
 from cfr.core import choose, policy
 from cfr.history import PATH, START, advance, block, expand, index
 from cfr.holdem import ROOT, classify
-from engine import INITIAL, deal, jit, payoff, step
+from engine import INITIAL, STACK, deal, jit, payoff, step
 from eval.match import report
 from settings import C
 
@@ -33,7 +33,7 @@ def score(seed, n, fixed, response, c):
                 xs = actions(s)
                 w = policy(response[row] if p == seat else fixed[row], xs)
                 x = xs[choose(w)]
-                child = step(s, x)
+                child, _ = step(s, x, STACK)
                 h = advance(s, h, x, child)
                 s = child
             out[i] += payoff(s, d) * (1 - 2 * seat) / 2

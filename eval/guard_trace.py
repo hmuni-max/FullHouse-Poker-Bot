@@ -39,7 +39,7 @@ def replay(spec: tuple, mode: int, expected: np.ndarray, observe=None) -> tuple:
                     observe(pair % EP, x, hist)
                 counts[0 if x < 0 else 1 if not x else 2] += 1
                 counts[3] += int(support(hist) > 0)
-        return step(state, x)
+        return step(state, x, STACK)
 
     with patch("eval.live.step", move):
         for pair, expected_score in enumerate(expected):

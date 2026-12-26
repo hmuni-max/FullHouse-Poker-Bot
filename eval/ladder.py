@@ -12,7 +12,7 @@ from bots.legacy import IT, WORLDS, resolve, worlds
 from bots.model import adjust, record
 from cfr.core import choose, policy
 from cfr.holdem import ROOT, classify, key
-from engine import INITIAL, deal, jit, limits, payoff, step
+from engine import INITIAL, STACK, deal, jit, limits, payoff, step
 from eval.match import report
 from settings import C
 
@@ -46,7 +46,7 @@ def play(d, seat, k, mode, avg, centers, eq, stats, learn):
         if not r and x > 0:
             raiser = p
         cbet = r == 1 and p == raiser and not limits(s)[0] and x > 0
-        s = step(s, x)
+        s, _ = step(s, x, STACK)
     return payoff(s, d) * (1 - 2 * seat)
 
 

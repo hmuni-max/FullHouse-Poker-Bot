@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from abstraction.cards import K, actions, bucket, feature, pre, translate
-from engine import INITIAL, deal, limits, step
+from engine import INITIAL, STACK, deal, limits, step
 
 
 class Cards(unittest.TestCase):
@@ -17,10 +17,10 @@ class Cards(unittest.TestCase):
             for i, x in enumerate(xs):
                 if x != -2:
                     self.assertEqual(i, translate(s, x))
-                    step(s, x)
-            if not limits(s)[1]:
+                    step(s, x, STACK)
+            if not limits(s, STACK)[1]:
                 break
-            s = step(s, limits(s)[1])
+            s, _ = step(s, limits(s, STACK)[1], STACK)
         self.assertEqual(actions(INITIAL)[translate(INITIAL, 7)], 6)
 
     def test_quantiles(self):

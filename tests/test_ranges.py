@@ -6,13 +6,13 @@ from abstraction.cards import actions
 from bots.ranges import RAISED, SIZE, matchup, opening, posterior, prior, replay
 from cfr.core import policy
 from cfr.holdem import ROOT
-from engine import INITIAL, deal, step
+from engine import INITIAL, STACK, deal, step
 
 
 def state(xs):
     s = INITIAL
     for x in xs:
-        s = step(s, x)
+        s, _ = step(s, x, STACK)
     return s
 
 

@@ -96,7 +96,7 @@ def replay(history: tuple[int, ...], s: State) -> np.ndarray:
         if h[3] == 4:
             raise ValueError("action after terminal")
         track(a, h, x, s[2])
-        h = step(h, x)
+        h, _ = step(h, x, STACK)
     if history and h != s:
         raise ValueError("history disagrees with state")
     return a
@@ -198,7 +198,7 @@ def future(h, p, r, centers, avg, paid, sign):
         return 0.0
     nxt = (paid, paid, 1, r + 1, 0, 2, 0)
     size = min(STACK, paid + max(2, int(2 * paid * LEAF + 0.5)))
-    facing = step(nxt, size)
+    facing, _ = step(nxt, size, STACK)
     b0 = nearest(centers, r + 1, equity(h, 0, r + 1, NEXT))
     b1 = nearest(centers, r + 1, equity(h, 1, r + 1, NEXT))
     lead = avg[key(nxt, b1)]

@@ -100,7 +100,7 @@ def play(d, seat, m, style, stats, avg, c, eq, bands, table, rich):
                 record(stats, seen, s, x, cbet)
         track(a, s, x, seat)
         cbet = r == 1 and p == int(a[0, AGGRESSOR]) - 1 and not limits(s)[0] and x > 0
-        s = step(s, x)
+        s, _ = step(s, x, STACK)
     return payoff(s, d) * (2 * seat - 1)
 
 
