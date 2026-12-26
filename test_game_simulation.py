@@ -25,7 +25,7 @@ def simulate_full_hand(seed, seat0_hole, seat1_hole, board, actions_seq):
 
     s = INITIAL
     for action in actions_seq:
-        s = step(s, action)
+        s, _ = step(s, action, STACK)
 
     if s[3] != 4:
         raise ValueError(f"Hand not terminal: street={s[3]}, state={s}")
@@ -39,43 +39,45 @@ def test_engine_rule_coverage():
     print("=== Engine Rule Coverage Tests ===")
 
     # Test 1: Preflop - button posts 0.5bb, BB posts 1bb
-    s = step(INITIAL, 0)  # button calls (posts 0.5bb -> total 1bb, i.e. 2 chips)
+    s, _ = step(INITIAL, 0, STACK)  # button calls (posts 0.5bb -> total 1bb, i.e. 2 chips)
     assert s[:2] == (2, 2), f"Expected (2,2), got {s[:2]}"
     assert s[2] == 1, f"Expected actor 1, got {s[2]}"
     assert s[3] == 0, f"Expected street 0, got {s[3]}"
     print("  PASSED: Preflop posting")
 
     # Test 2: Preflop raise
-    s = step(INITIAL, 4)  # button raises to 4
+    s, _ = step(INITIAL, 4, STACK)  # button raises to 4
     cost, lo = limits(s)
     assert cost == 2, f"Expected cost 2, got {cost}"
     assert lo == 6, f"Expected min raise 6 (4 + increment 2), got {lo}"
     print("  PASSED: Preflop raise limits")
 
     # Test 3: Fold when facing cost
-    s = step(step(INITIAL, 4), -1)  # BB folds to button's raise
+    s4, _ = step(INITIAL, 4, STACK)
+    s, _ = step(s4, -1, STACK)  # BB folds to button's raise
     assert s[3] == 4, f"Expected terminal street, got {s[3]}"
     assert s[6] == 1, f"Expected seat 1 to win (fold), got winner+1={s[6]}"
     print("  PASSED: Fold ends hand")
 
     # Test 4: Check when no cost
-    s = step(INITIAL, 0)  # button checks/calls
-    s = step(s, 0)  # BB checks
+    s, _ = step(INITIAL, 0, STACK)  # button checks/calls
+    s, _ = step(s, 0, STACK)  # BB checks
     assert s[3] == 1, f"Expected street 1 (flop), got {s[3]}"
     assert s[4] == 0, f"Expected acts reset to 0, got {s[4]}"
     print("  PASSED: Check-check advances to flop")
 
     # Test 5: All-in
-    s = step(step(INITIAL, 0), STACK)  # button checks, BB goes all-in
+    s0, _ = step(INITIAL, 0, STACK)
+    s, _ = step(s0, STACK, STACK)  # button checks, BB goes all-in
     cost, lo = limits(s)
     assert lo == 0, f"Expected raise closed (lo=0), got {lo}"
     print("  PASSED: All-in closes betting")
 
     # Test 6: Multiple raises
     s = INITIAL
-    s = step(s, 4)   # button raises to 4
-    s = step(s, 8)   # BB raises to 8
-    s = step(s, 16)  # button raises to 16
+    s, _ = step(s, 4, STACK)   # button raises to 4
+    s, _ = step(s, 8, STACK)   # BB raises to 8
+    s, _ = step(s, 16, STACK)  # button raises to 16
     cost, lo = limits(s)
     assert cost == 8, f"Expected cost 8, got {cost}"
     assert lo == 24, f"Expected min raise 24, got {lo}"
@@ -83,9 +85,9 @@ def test_engine_rule_coverage():
 
     # Test 7: Street advancement with betting
     s = INITIAL
-    s = step(s, 4)   # button raises to 4
-    s = step(s, 8)   # BB raises to 8
-    s = step(s, 0)   # button calls (x=0 means check/call)
+    s, _ = step(s, 4, STACK)   # button raises to 4
+    s, _ = step(s, 8, STACK)   # BB raises to 8
+    s, _ = step(s, 0, STACK)   # button calls (x=0 means check/call)
     assert s[3] == 1, f"Expected street 1, got {s[3]}"
     assert s[4] == 0, f"Expected acts reset, got {s[4]}"
     assert s[5] == 2, f"Expected increment reset to 2, got {s[5]}"
@@ -161,7 +163,7 @@ def test_payoff_calculations():
 
     # Test: Seat 0 folds preflop - loses 0.5bb (1 chip)
     d = deal(7421)
-    s = step(INITIAL, -1)  # seat 0 folds (faces cost of 1)
+    s, _ = step(INITIAL, -1, STACK)  # seat 0 folds (faces cost of 1)
     assert s[3] == 4
     p0 = payoff(s, d)
     assert p0 == -0.5, f"Expected -0.5, got {p0}"
@@ -169,8 +171,8 @@ def test_payoff_calculations():
 
     # Test: Seat 1 folds to a raise - seat 0 wins the pot
     d = deal(7421)
-    s = step(INITIAL, 4)  # seat 0 raises to 4 (cost for seat 1 = 2)
-    s = step(s, -1)  # seat 1 folds (faces cost of 2)
+    s, _ = step(INITIAL, 4, STACK)  # seat 0 raises to 4 (cost for seat 1 = 2)
+    s, _ = step(s, -1, STACK)  # seat 1 folds (faces cost of 2)
     assert s[3] == 4
     p0 = payoff(s, d)
     assert p0 == 1.0, f"Expected 1.0 (button wins BB), got {p0}"
@@ -178,7 +180,8 @@ def test_payoff_calculations():
 
     # Test: All-in showdown returns valid payoff
     d = deal(7421)
-    s = step(step(INITIAL, 200), 0)  # all-in then call
+    s200, _ = step(INITIAL, 200, STACK)
+    s, _ = step(s200, 0, STACK)  # all-in then call
     assert s[3] == 4
     p0 = payoff(s, d)
     assert p0 in (100.0, -100.0, 0.0), f"Unexpected payoff: {p0}"
@@ -186,8 +189,8 @@ def test_payoff_calculations():
 
     # Test: Seat 0 wins when seat 1 folds to all-in
     d = deal(7421)
-    s = step(INITIAL, 200)  # seat 0 all-in
-    s = step(s, -1)  # seat 1 folds
+    s, _ = step(INITIAL, 200, STACK)  # seat 0 all-in
+    s, _ = step(s, -1, STACK)  # seat 1 folds
     assert s[3] == 4
     p0 = payoff(s, d)
     assert p0 == 1.0, f"Expected 1.0, got {p0}"
@@ -241,7 +244,7 @@ def test_both_seats():
     a0 = bot.act(v0)
     print(f"  Seat 0 (button) with hole {d[0]}, {d[1]}: action={a0}")
 
-    s1 = step(INITIAL, a0)
+    s1, _ = step(INITIAL, a0, STACK)
     # Seat 1 responds
     v1 = View(s1, (int(d[2]), int(d[3])), (), (a0,))
     a1 = bot.act(v1)
@@ -278,29 +281,31 @@ def test_full_hand_simulations():
 
 
 def test_illegal_actions():
-    """Test that engine correctly rejects illegal actions."""
+    """Test that engine correctly rejects illegal actions via error codes."""
     print("=== Illegal Action Tests ===")
 
     illegal_cases = [
         (INITIAL, 3, "Raise below min (3 < 4)"),
-        (step(INITIAL, 4), 5, "Raise below min after raise"),
     ]
+    s4, _ = step(INITIAL, 4, STACK)
+    illegal_cases.append((s4, 5, "Raise below min after raise"))
 
     for state, action, desc in illegal_cases:
-        try:
-            step(state, action)
-            print(f"  FAILED: Should have rejected: {desc}")
-        except ValueError:
-            print(f"  PASSED: Correctly rejected: {desc}")
+        _, err = step(state, action, STACK)
+        if err == 2:
+            print(f"  PASSED: Correctly rejected: {desc} (error code 2)")
+        else:
+            print(f"  FAILED: Should have rejected: {desc} (got error code {err})")
 
     # At INITIAL, seat 0 faces cost=1 (BB), so folding IS legal
-    s = step(INITIAL, -1)
+    s, _ = step(INITIAL, -1, STACK)
     assert s[3] == 4
     print("  PASSED: Fold at INITIAL is legal (faces cost of 1bb)")
 
     # After check-check, cost=0, betting 200 is legal (it's a bet, not a raise)
-    s = step(step(INITIAL, 0), 0)  # check-check to flop
-    s = step(s, 200)  # seat 0 can bet all-in on flop
+    s0, _ = step(INITIAL, 0, STACK)
+    s, _ = step(s0, 0, STACK)  # check-check to flop
+    s, _ = step(s, 200, STACK)  # seat 0 can bet all-in on flop
     print("  PASSED: Bet when no cost is legal (it's a bet)")
 
     print("=== Illegal Action Tests PASSED ===\n")
@@ -389,7 +394,7 @@ def test_many_deals():
             d = deal(i)
             v = View(INITIAL, (int(d[0]), int(d[1])), (), ())
             action = bot.act(v)
-            s = step(INITIAL, action)
+            s, _ = step(INITIAL, action, STACK)
             if s[3] < 4:
                 # Continue a few more actions
                 for _ in range(5):
@@ -399,7 +404,7 @@ def test_many_deals():
                     v = View(s, (int(d[p * 2]), int(d[p * 2 + 1])), tuple(d[4:4 + VISIBLE[s[3]]].tolist()), ())
                     try:
                         action = bot.act(v)
-                        s = step(s, action)
+                        s, _ = step(s, action, STACK)
                     except ValueError:
                         break
         except Exception as e:

@@ -13,8 +13,11 @@ from cfr.arena import DEST
 from cfr.core import choose, policy
 from cfr.history import PATH, from_line, index
 from cfr.holdem import ROOT, classify
-from engine import INITIAL, VISIBLE, View, deal, jit, step
+from engine import INITIAL, STACK, VISIBLE, View, deal, jit, step
 from settings import C
+
+SAFETY_FLOOR = float(C["model"]["safety_floor"])
+EXPLOIT_CAP = float(C["model"]["exploit_cap"])
 
 
 @jit
@@ -57,7 +60,7 @@ class Bot(LegacyBot):
             self.rich = expand(self.avg)
         with np.load(ROOT / "matchups.npz") as f:
             self.bands, self.table = f["bands"], f["table"]
-        s = step(step(INITIAL, 0), 0)
+        s, _ = step(step(INITIAL, 0, STACK)[0], 0, STACK)
         a = replay((0, 0), s)
         d = deal(seed)
         strategy(
@@ -98,7 +101,7 @@ class Bot(LegacyBot):
         if seat not in (0, 1):
             raise ValueError("invalid seat")
         for x in history:
-            child = step(s, x)
+            child, _ = step(s, x, STACK)
             if s[2] != seat:
                 capture(change, s, x)
             s = child
@@ -148,7 +151,17 @@ class Bot(LegacyBot):
                 )
             w = solve(s, w, self.avg, data, b, IT, self.rich, h)
             if self.mode == 2:
+                w0 = w.copy()
                 w = exploit(w, s, d, a, self.eq, self.stats, self.hist)
+                # Safety floor: keep at least 15% of blueprint strategy
+                if SAFETY_FLOOR > 0:
+                    w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
+                # Exploit cap: bound total deviation from blueprint at 30%
+                if EXPLOIT_CAP > 0:
+                    tv = 0.5 * np.abs(w - w0).sum()
+                    if tv > EXPLOIT_CAP:
+                        scale = EXPLOIT_CAP / tv
+                        w = w0 + scale * (w - w0)
         else:
             w = strategy(
                 s,

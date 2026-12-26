@@ -9,7 +9,7 @@ from bots.base import equity, sample
 from bots.model import adjust, record
 from cfr.core import choose, policy, update
 from cfr.holdem import ROOT, WIDTH, classify, key
-from engine import INITIAL, VISIBLE, View, deal, jit, limits, rank, step
+from engine import INITIAL, STACK, VISIBLE, View, deal, jit, limits, rank, step
 from settings import C
 
 S = C["solve"]
@@ -20,6 +20,9 @@ PRIOR = float(S["prior"])
 MIX = S["mix"]
 FLOOR = S["range_floor"]
 POWER = S["range_power"]
+
+SAFETY_FLOOR = float(C["model"]["safety_floor"])
+EXPLOIT_CAP = float(C["model"]["exploit_cap"])
 
 
 @jit
@@ -55,7 +58,7 @@ def resolve(s, base, avg, data, it):
     for j, x in enumerate(xs):
         if x <= 0:
             continue
-        child = step(s, x)
+        child, _ = step(s, x, STACK)
         opts = actions(child)
         for k in range(K):
             if not data[k, 0]:
@@ -123,7 +126,7 @@ class LegacyBot:
         self.decay = float(C["model"]["decay"])
         self.eq = np.load(ROOT / "cards.npz")["eq"]
         self.rng = np.random.default_rng(seed)
-        s = step(step(INITIAL, 0), 0)
+        s, _ = step(step(INITIAL, 0, STACK)[0], 0, STACK)
         d = deal(seed)
         fast(s, d, self.avg, self.centers, 1)
         resolve(
@@ -149,7 +152,7 @@ class LegacyBot:
             if not s[3] and x > 0:
                 raiser = s[2]
             cbet = s[3] == 1 and s[2] == raiser and not limits(s)[0] and x > 0
-            s = step(s, x)
+            s, _ = step(s, x, STACK)
 
     def act(self, game_state: View) -> int:
         s, hole, board, _ = game_state
@@ -184,6 +187,16 @@ class LegacyBot:
                     break
                 if x > 0:
                     raiser = h[2]
-                h = step(h, x)
+                h, _ = step(h, x, STACK)
+            w0 = w.copy()
             w = adjust(w, s, d, self.eq, self.stats, raiser)
+            # Safety floor: keep at least 15% of blueprint strategy
+            if SAFETY_FLOOR > 0:
+                w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
+            # Exploit cap: bound total deviation from blueprint at 30%
+            if EXPLOIT_CAP > 0:
+                tv = 0.5 * np.abs(w - w0).sum()
+                if tv > EXPLOIT_CAP:
+                    scale = EXPLOIT_CAP / tv
+                    w = w0 + scale * (w - w0)
         return int(actions(s)[choose(w)])

@@ -19,7 +19,7 @@ from cfr.arena import DEST
 from cfr.core import choose, policy
 from cfr.history import PATH
 from cfr.holdem import ROOT, classify, key
-from engine import INITIAL, deal, jit, limits, payoff, step
+from engine import INITIAL, STACK, deal, jit, limits, payoff, step
 from eval.adaptive import ARMS, SCALE, adapt, arm, observe
 from eval.compare import assets
 from eval.generalise import EP, OPP, E, policy_legacy
@@ -108,7 +108,7 @@ def hand(
                 capture(sizes, s, x)
         track(a, s, x, seat)
         cbet = r == 1 and p == int(a[0, AGGRESSOR]) - 1 and not limits(s)[0] and x > 0
-        s = step(s, x)
+        s, _ = step(s, x, STACK)
     return payoff(s, d) * (1 - 2 * seat)
 
 

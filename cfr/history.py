@@ -10,7 +10,7 @@ from numba import njit
 from abstraction.cards import K, actions
 from cfr.core import choose, policy, update
 from cfr.holdem import ROOT, ROWS, WIDTH, classify, key
-from engine import INITIAL, State, draw, jit, payoff, step
+from engine import INITIAL, STACK, State, draw, jit, payoff, step
 from settings import C
 
 H = C["history"]
@@ -77,7 +77,7 @@ def walk(s, h, d, t, reg, avg, it, centers, ids, fixed, reach):
         if not len(fixed):
             avg[idx] += it * w
         x = xs[choose(w)]
-        child = step(s, x)
+        child, _ = step(s, x, STACK)
         return walk(
             child,
             advance(s, h, x, child),
@@ -98,7 +98,7 @@ def walk(s, h, d, t, reg, avg, it, centers, ids, fixed, reach):
     for j in range(WIDTH):
         x = xs[j]
         if x != -2:
-            child = step(s, x)
+            child, _ = step(s, x, STACK)
             v[j] = walk(
                 child,
                 advance(s, h, x, child),

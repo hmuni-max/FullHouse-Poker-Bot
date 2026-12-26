@@ -129,7 +129,7 @@ class Attack(unittest.TestCase):
 
                 def move(s, x, log=history):
                     log.append(x)
-                    return step(s, x)
+                    return step(s, x, STACK)
 
                 with (
                     patch("eval.live.step", move),
@@ -198,8 +198,8 @@ class Attack(unittest.TestCase):
         self.assertEqual(h[0, 1, probing.FOLD], 22)
         # One pot size alone cannot distinguish a stack commitment.
         self.assertEqual(probing.confidence(h), 0)
-        flop = step(step(INITIAL, 8), 0)
-        small2 = step(flop, 14)
+        flop = step(step(INITIAL, 8, STACK)[0], 0, STACK)[0]
+        small2 = step(flop, 14, STACK)[0]
         for _ in range(12):
             probing.record(h, small2, 56)
         self.assertEqual(probing.confidence(h), 1)

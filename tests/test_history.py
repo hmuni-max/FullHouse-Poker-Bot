@@ -7,7 +7,7 @@ from bots.ranges import line, track
 from cfr.core import policy
 from cfr.history import PATH, SIZE, START, advance, expand, from_line, index
 from cfr.holdem import ROOT, WIDTH, key
-from engine import INITIAL, step
+from engine import INITIAL, STACK, step
 
 
 class History(unittest.TestCase):
@@ -21,7 +21,7 @@ class History(unittest.TestCase):
             h = START
             a = line()
             for x in xs:
-                child = step(s, x)
+                child, _ = step(s, x, STACK)
                 track(a, s, x, 0)
                 h = advance(s, h, x, child)
                 s = child

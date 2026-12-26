@@ -9,7 +9,7 @@ from numba import njit
 
 from abstraction.cards import F, K, actions, bucket, feature, pre
 from cfr.core import choose, policy, update
-from engine import INITIAL, State, deal, draw, jit, limits, payoff, step
+from engine import INITIAL, STACK, State, deal, draw, jit, limits, payoff, step
 from settings import C
 
 T = C["train"]
@@ -58,12 +58,12 @@ def visit(s, d, t, reg, avg, it, centers, ids, fixed):
     if p != t:
         w = policy(fixed[idx] if len(fixed) else reg[idx], xs)
         avg[idx] += it * w
-        return visit(step(s, xs[choose(w)]), d, t, reg, avg, it, centers, ids, fixed)
+        return visit(step(s, xs[choose(w)], STACK)[0], d, t, reg, avg, it, centers, ids, fixed)
     w = policy(reg[idx], xs)
     v = np.zeros(WIDTH)
     for j in range(WIDTH):
         if xs[j] != -2:
-            v[j] = visit(step(s, xs[j]), d, t, reg, avg, it, centers, ids, fixed)
+            v[j] = visit(step(s, xs[j], STACK)[0], d, t, reg, avg, it, centers, ids, fixed)
     return update(reg[idx], w, v, xs)
 
 
@@ -106,7 +106,7 @@ def probe(n, seed, avg, br, centers):
                 xs = actions(s)
                 idx = key(s, ids[p, r])
                 w = policy(br[idx] if p == seat else avg[idx], xs)
-                s = step(s, xs[choose(w)])
+                s, _ = step(s, xs[choose(w)], STACK)
             gains[i] += payoff(s, d) * (1 - 2 * seat) / 2
     return gains
 

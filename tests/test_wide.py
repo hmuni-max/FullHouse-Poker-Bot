@@ -9,7 +9,7 @@ from bots import pressure, sizing, wide
 from bots.commitment import profile
 from bots.solver import Bot
 from cfr.holdem import ROOT
-from engine import INITIAL, View, deal, step
+from engine import INITIAL, STACK, View, deal, step
 from eval.live import PRESSURE, VARIABLE, S, params, rollout
 from eval.wide import panels
 
@@ -49,8 +49,8 @@ class Wide(unittest.TestCase):
                 self.assertGreater(new[4], 0.9)
             self.assertAlmostEqual(new.sum(), 1)
             self.assertFalse(new[legal == -2].any())
-        flop = step(step(INITIAL, 4), 0)
-        state = step(flop, 8)
+        flop = step(step(INITIAL, 4, STACK)[0], 0, STACK)[0]
+        state, _ = step(flop, 8, STACK)
         np.testing.assert_array_equal(w, wide.adjust(w, state, d, eq, h, obs))
 
     def test_adapter(self):

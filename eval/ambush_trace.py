@@ -34,7 +34,7 @@ def trace(spec: tuple, mode: int, expected: np.ndarray) -> np.ndarray:
                 totals[4] += int((x - high) / (STACK - high) < 0.12)
         if state[3] == 3 and x > 0:
             first = state[2]
-        return step(state, x)
+        return step(state, x, STACK)
 
     def reveal(state, hero, net, shown_first, coin, prob):
         assert first == shown_first

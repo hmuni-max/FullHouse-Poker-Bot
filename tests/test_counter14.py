@@ -9,7 +9,7 @@ from bots import guard, probing
 from bots.commitment import profile
 from bots.solver import Bot
 from cfr.holdem import ROOT
-from engine import INITIAL, deal, step
+from engine import INITIAL, STACK, deal, step
 from eval.ambush_main import panels
 from eval.counter14 import CONF, LABELS, MODES, opponents
 from eval.live import AMBUSH, COUNTER, EP, params, rollout
@@ -24,8 +24,8 @@ class Counter(unittest.TestCase):
         self.assertEqual(Bot(2, 0, learn_probe_response=False).cycle_mode, 2)
         hist = profile()
         for paid in (4, 8):
-            flop = step(step(INITIAL, paid), 0)
-            small = step(flop, 7 * paid // 4)
+            flop = step(step(INITIAL, paid, STACK)[0], 0, STACK)[0]
+            small = step(flop, 7 * paid // 4, STACK)[0]
             for _ in range(10):
                 probing.record(hist, small, 7 * paid)
         w = np.array([0.0, 0.25, 0.25, 0.25, 0.25, 0.0])

@@ -7,7 +7,7 @@ from bots.deep import IT, response, solve
 from bots.ranges import posterior, replay
 from bots.solver import Bot
 from cfr.core import policy
-from engine import View, deal, limits, step
+from engine import STACK, View, deal, limits, step
 from eval.compare import assets
 from tests.test_ranges import state
 
@@ -16,15 +16,15 @@ class Deep(unittest.TestCase):
     def test_reply(self):
         s = state((0, 0))
         self.assertGreater(response(s, 0), 0)
-        self.assertEqual(response(step(s, 0), 0), 0)
+        self.assertEqual(response(step(s, 0, STACK)[0], 0), 0)
         for x in (4, 17, 86, 128, 200):
             y = response(s, x)
             if x == 200:
                 self.assertEqual(y, 0)
             else:
-                child = step(s, x)
+                child, _ = step(s, x, STACK)
                 self.assertGreaterEqual(y, limits(child)[1])
-                step(step(child, y), 0)
+                step(step(child, y, STACK)[0], 0, STACK)
 
     def test_distribution(self):
         avg, c, _eq, bands, _table = assets()
@@ -50,4 +50,4 @@ class Deep(unittest.TestCase):
         for _ in range(6):
             x = a.act(v)
             self.assertEqual(x, b.act(v))
-            step(s, x)
+            step(s, x, STACK)

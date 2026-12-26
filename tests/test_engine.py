@@ -4,7 +4,7 @@ from itertools import combinations
 
 import numpy as np
 
-from engine import INITIAL, UNIT, deal, limits, payoff, rank, step
+from engine import INITIAL, STACK, UNIT, deal, limits, payoff, rank, step
 
 
 def five(cards):
@@ -38,24 +38,33 @@ def five(cards):
 
 class Rules(unittest.TestCase):
     def test_button(self):
-        bb = step(INITIAL, 0)
+        bb, _ = step(INITIAL, 0, STACK)
         self.assertEqual(bb[:3], (2, 2, 1))
-        self.assertEqual(step(bb, 0)[2:5], (1, 1, 0))
+        bb2, _ = step(bb, 0, STACK)
+        self.assertEqual(bb2[2:5], (1, 1, 0))
         self.assertEqual(INITIAL[:2], (1, 2))
 
     def test_raise(self):
-        s = step(INITIAL, 8)
+        s, _ = step(INITIAL, 8, STACK)
         self.assertEqual(limits(s), (6, 14))
-        self.assertRaises(ValueError, step, s, 13)
-        s = step(step(s, 150), 200)
-        self.assertEqual(limits(s), (50, 0))
-        self.assertEqual(step(s, 0)[3], 4)
+        _, err = step(s, 13, STACK)
+        self.assertEqual(err, 2)  # illegal action
+        s2, _ = step(s, 150, STACK)
+        s3, _ = step(s2, 200, STACK)
+        self.assertEqual(limits(s3), (50, 0))
+        s4, _ = step(s3, 0, STACK)
+        self.assertEqual(s4[3], 4)
 
     def test_split(self):
         d = np.array([13, 14, 26, 27, 8, 9, 10, 11, 12])
-        self.assertEqual(payoff(step(step(INITIAL, 200), 0), d), 0)
-        self.assertEqual(payoff(step(step(INITIAL, 200), -1), d), 1)
-        self.assertEqual(payoff(step(INITIAL, -1), d), -0.5)
+        s1, _ = step(INITIAL, 200, STACK)
+        s2, _ = step(s1, 0, STACK)
+        self.assertEqual(payoff(s2, d), 0)
+        s3, _ = step(INITIAL, 200, STACK)
+        s4, _ = step(s3, -1, STACK)
+        self.assertEqual(payoff(s4, d), 1)
+        s5, _ = step(INITIAL, -1, STACK)
+        self.assertEqual(payoff(s5, d), -0.5)
 
     def test_reference(self):
         rows = []

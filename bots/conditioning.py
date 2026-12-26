@@ -160,12 +160,23 @@ def preflop(s, a, hist, b, table, w):
     target = np.zeros_like(w)
     wide = frequency(hist, 0, 1)
     over = hist[0, 1, 6] / (hist[0, 1, 1] + PSEUDO)
+    # Position-aware thresholds: button more aggressive (positional advantage),
+    # BB more cautious (out of position postflop).
+    p = s[2]
+    pos_adj = -0.03 if p == 0 else 0.03
+    adj_small = max(0.0, min(1.0, SMALL + pos_adj))
+    adj_push = max(0.0, min(1.0, PUSH + pos_adj))
+    adj_min_open = max(0.0, min(1.0, MIN_OPEN + pos_adj))
+    adj_premium = max(0.0, min(1.0, PREMIUM + pos_adj))
+    adj_raise = max(0.0, min(1.0, RAISE + pos_adj))
+    adj_margin = max(0.0, MARGIN + pos_adj)
+    adj_realize = max(0.0, min(1.0, REALIZE + pos_adj))
     if not a[0, COUNT] and high == 2:
-        freq = 1.0 if e >= SMALL else STEAL
+        freq = 1.0 if e >= adj_small else STEAL
         if wide > WIDE or over > RARE:
-            if e > PUSH:
+            if e > adj_push:
                 target[translate(s, 3 * high)] = 1.0
-            elif cost and e < MIN_OPEN:
+            elif cost and e < adj_min_open:
                 target[0] = 1.0
             else:
                 target[1] = 1.0
@@ -173,11 +184,11 @@ def preflop(s, a, hist, b, table, w):
             target[translate(s, 4)] = freq
             target[1] = 1 - freq
     elif not lo:
-        target[int(e >= odds + MARGIN * (1 - wide))] = 1.0
-    elif e < odds + REALIZE * (1 - wide):
+        target[int(e >= odds + adj_margin * (1 - wide))] = 1.0
+    elif e < odds + adj_realize * (1 - wide):
         target[0 if cost else 1] = 1.0
     else:
-        freq = 1.0 if e >= PREMIUM else (LARGE if e >= RAISE else BLUFF)
+        freq = 1.0 if e >= adj_premium else (LARGE if e >= adj_raise else BLUFF)
         target[translate(s, 3 * high)] = freq
         target[1] = 1 - freq
     return (1 - PRE_MIX) * w + PRE_MIX * target

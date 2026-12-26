@@ -15,7 +15,7 @@ from bots.v3 import decide, use_legacy
 from cfr.core import choose, policy
 from cfr.history import PATH
 from cfr.holdem import ROOT, classify, key
-from engine import INITIAL, deal, jit, limits, payoff, step
+from engine import INITIAL, STACK, deal, jit, limits, payoff, step
 from eval.adaptive import ARMS, SCALE, adapt, arm, observe
 from eval.compare import assets
 from eval.ladder import NAMES, E, play
@@ -90,7 +90,7 @@ def leg(
                 record(delta, seen, s, x, cbet)
         track(a, s, x, seat)
         cbet = r == 1 and p == int(a[0, AGGRESSOR]) - 1 and not limits(s)[0] and x > 0
-        s = step(s, x)
+        s, _ = step(s, x, STACK)
     return payoff(s, d) * (1 - 2 * seat)
 
 

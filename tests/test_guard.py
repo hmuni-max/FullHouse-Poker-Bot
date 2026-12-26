@@ -12,7 +12,7 @@ from bots.commitment import MEDIUM, OVER, capture, profile
 from bots.legacy import reseed
 from bots.solver import Bot
 from cfr.holdem import ROOT
-from engine import INITIAL, View, deal, step
+from engine import INITIAL, STACK, View, deal, step
 from eval.guard import panels
 from eval.guard_dev import selection
 from eval.guard_probe import CFG, winners
@@ -22,7 +22,7 @@ from tests.test_live import interval
 
 class Overbet(unittest.TestCase):
     def setUp(self):
-        self.flop = step(step(INITIAL, 4), 0)
+        self.flop = step(step(INITIAL, 4, STACK)[0], 0, STACK)[0]
         self.hist = profile()
         for i in range(80):
             capture(self.hist, self.flop, 54 if i % 5 == 0 else 0)
@@ -45,9 +45,9 @@ class Overbet(unittest.TestCase):
     def test_prices_and_hidden_cards(self):
         d = deal(70)
         for s in (
-            step(INITIAL, 54),
+            step(INITIAL, 54, STACK)[0],
             self.flop,
-            *(step(self.flop, x) for x in (12, 54, 190, 200)),
+            *(step(self.flop, x, STACK)[0] for x in (12, 54, 190, 200)),
         ):
             xs = actions(s)
             w = (xs != -2).astype(float)
@@ -57,7 +57,7 @@ class Overbet(unittest.TestCase):
             self.assertAlmostEqual(out.sum(), 1)
             self.assertTrue(np.all(out >= 0))
             self.assertFalse(out[xs == -2].any())
-            if s == step(self.flop, 54):
+            if s == step(self.flop, 54, STACK)[0]:
                 self.assertGreater(out.max(), 0.95)
                 private = d.copy()
                 private[2:4] = 0
@@ -75,7 +75,7 @@ class Overbet(unittest.TestCase):
         self.assertFalse(Bot(2, 0, learn_guard=False).learn_guard)
         for seconds in (0, 0.002):
             b.seconds = seconds
-            s = step(self.flop, 54)
+            s, _ = step(self.flop, 54, STACK)
             self.assertIn(b.act(View(s, (0, 1), (12, 21, 28), (4, 0, 54))), actions(s))
 
     def test_trap_phase_and_legality(self):
@@ -84,10 +84,10 @@ class Overbet(unittest.TestCase):
         args = params()
         d = deal(8)
         self.assertEqual(attack(INITIAL, d, args[2], theta, 0.0), 4)
-        s = step(INITIAL, 4)
+        s, _ = step(INITIAL, 4, STACK)
         self.assertEqual(attack(s, d, args[2], theta, 0.0), 0)
-        for state in (s, step(s, 12), step(self.flop, 12), step(self.flop, 200)):
-            step(state, attack(state, d, args[2], theta, 1.0))
+        for state in (s, step(s, 12, STACK)[0], step(self.flop, 12, STACK)[0], step(self.flop, 200, STACK)[0]):
+            step(state, attack(state, d, args[2], theta, 1.0), STACK)
 
 
 class SearchEvidence(unittest.TestCase):
