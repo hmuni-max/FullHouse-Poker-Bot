@@ -543,9 +543,9 @@ class Bot(LegacyBot):
             # If our equity is below pot odds, fold more. Scale pressure by
             # how far behind price we are and by bet size (larger bets = more pressure).
             equity_deficit = pot_odds - bucket_equity
-            if equity_deficit > 0.10:  # act when meaningfully behind price
+            if equity_deficit > 0.15:  # act when meaningfully behind price
                 # Only apply pot-odds folding to meaningful bet sizes
-                if bet_to_pot > 0.5:
+                if bet_to_pot > 0.75:
                     size_multiplier = min(1.0, bet_to_pot)
                     fold_pressure = min(0.25, equity_deficit * 0.5 * size_multiplier)
                     call_mass = w[1] if len(w) > 1 else 0.0
@@ -658,14 +658,14 @@ class Bot(LegacyBot):
             bucket_equity = 0.05 + 0.90 * (b / 9.0)
             # Showdown value threshold: hands below this equity can't win
             # at showdown vs a thinking opponent's value range
-            sd_value_threshold = 0.10
+            sd_value_threshold = 0.05
             if bucket_equity < sd_value_threshold:
                 # Very weak hand: fold most of the time when facing a bet
                 call_mass = w[1] if len(w) > 1 else 0.0
                 raise_mass = w[2:].sum() if len(w) > 2 else 0.0
                 fold_pressure = min(
-                    0.60,
-                    (sd_value_threshold - bucket_equity) / sd_value_threshold * 0.60,
+                    0.40,
+                    (sd_value_threshold - bucket_equity) / sd_value_threshold * 0.40,
                 )
                 move_call = min(fold_pressure * 0.9, call_mass)
                 move_raise = min(fold_pressure * 0.1, raise_mass)
@@ -769,10 +769,10 @@ class Bot(LegacyBot):
         caller_multiplier = 1.0
         if self.opp_bet_facing > 5:
             opp_fold_rate = self.opp_bet_folded / self.opp_bet_facing
-            if opp_fold_rate < 0.20:
-                caller_multiplier = 0.25  # calling station: strongly reduce bluffing
-            elif opp_fold_rate < 0.40:
-                caller_multiplier = 0.60  # somewhat sticky: reduce bluffing
+            if opp_fold_rate < 0.30:
+                caller_multiplier = 0.50  # calling station: moderately reduce bluffing
+            elif opp_fold_rate < 0.45:
+                caller_multiplier = 0.75  # somewhat sticky: slightly reduce bluffing
             elif opp_fold_rate > 0.65:
                 caller_multiplier = 1.50  # folder: increase bluffing
             elif opp_fold_rate > 0.50:
