@@ -18,8 +18,8 @@ from cfr.holdem import ROOT, classify
 from engine import INITIAL, STACK, VISIBLE, View, deal, jit, limits, payoff, rank, step
 from settings import C
 
-SAFETY_FLOOR = 0.15  # blueprint adherence floor (matches original V17 guardrails)
-EXPLOIT_CAP = 0.30   # max TV distance from blueprint (matches original V17 guardrails)
+SAFETY_FLOOR = float(C["model"]["safety_floor"])  # blueprint adherence floor
+EXPLOIT_CAP = float(C["model"]["exploit_cap"])   # max TV distance from blueprint
 
 
 @jit
@@ -74,13 +74,13 @@ def strategy(
                     )
         # Safety floor: keep a minimum fraction of the blueprint strategy
         # (applied identically in fixed-work and time-budgeted modes)
-        if 0.15 > 0:
-            w = (1.0 - 0.15) * w + 0.15 * w0
+        if SAFETY_FLOOR > 0:
+            w = (1.0 - SAFETY_FLOOR) * w + SAFETY_FLOOR * w0
         # Exploit cap: bound total deviation from the CFR blueprint
-        if 0.30 > 0:
+        if EXPLOIT_CAP > 0:
             tv = 0.5 * np.abs(w - w0).sum()
-            if tv > 0.30:
-                scale = 0.30 / tv
+            if tv > EXPLOIT_CAP:
+                scale = EXPLOIT_CAP / tv
                 w = w0 + scale * (w - w0)
     return w
 
@@ -533,17 +533,21 @@ class Bot(LegacyBot):
             # Our share of final pot if we call = cost2 / (pot_size + cost2)
             pot_odds = cost2 / (pot_size + cost2) if (pot_size + cost2) > 0 else 0.5
 
-            # Only apply pot-odds folding when facing a large bet (> pot size).
-            # Small/medium bets are more likely to be weak hands or bluffs
-            # that we should call or raise against, not fold to.
-            if bet_to_pot > 1.0:
-                # Equity estimate from bucket: bucket 0-9 maps to ~5%-95% equity
-                bucket_equity = 0.05 + 0.90 * (b / 9.0)
+            # Pot-odds folding for all bet sizes: when facing any bet, compare
+            # hand equity against pot odds. Small/medium bets can still be
+            # value bets from thinking opponents; folding more when behind
+            # price prevents donking off chips.
+            # Equity estimate from bucket: bucket 0-9 maps to ~5%-95% equity
+            bucket_equity = 0.05 + 0.90 * (b / 9.0)
 
-                # If our equity is below pot odds on a large bet, fold more.
-                equity_deficit = pot_odds - bucket_equity
-                if equity_deficit > 0.05:  # only act when meaningfully behind price
-                    fold_pressure = min(0.30, equity_deficit * 0.6)
+            # If our equity is below pot odds, fold more. Scale pressure by
+            # how far behind price we are and by bet size (larger bets = more pressure).
+            equity_deficit = pot_odds - bucket_equity
+            if equity_deficit > 0.15:  # act when meaningfully behind price
+                # Only apply pot-odds folding to meaningful bet sizes
+                if bet_to_pot > 0.75:
+                    size_multiplier = min(1.0, bet_to_pot)
+                    fold_pressure = min(0.25, equity_deficit * 0.5 * size_multiplier)
                     call_mass = w[1] if len(w) > 1 else 0.0
                     raise_mass = w[2:].sum() if len(w) > 2 else 0.0
                     move_call = min(fold_pressure * 0.8, call_mass)
@@ -572,6 +576,25 @@ class Bot(LegacyBot):
         cost_pos, lo_pos = limits(s)
         high_pos = max(s[0], s[1])
         pot_size = 2 * high_pos
+
+        # Preflop position adjustment: out of position preflop (seat 1 facing
+        # a raise) is disadvantaged. Tighten calling requirements and defend
+        # less against raises from position.
+        if street == 0 and bot_seat == 1 and cost_pos > 0:
+            # Preflop: facing a raise OOP. Require stronger hands to call.
+            # Shift call and raise mass to fold based on bet size vs stack.
+            bet_to_stack = cost_pos / STACK if STACK > 0 else 1.0
+            preflop_fold_pressure = min(0.15, bet_to_stack * 0.25)
+            call_mass = w[1] if len(w) > 1 else 0.0
+            raise_mass = w[2:].sum() if len(w) > 2 else 0.0
+            move_call = min(preflop_fold_pressure * 0.8, call_mass)
+            move_raise = min(preflop_fold_pressure * 0.2, raise_mass)
+            if move_call > 0:
+                w[1] = call_mass - move_call
+            if move_raise > 0 and raise_mass > 0:
+                w[2:] = w[2:] - move_raise * (w[2:] / raise_mass)
+            if move_call > 0 or move_raise > 0:
+                w[0] = min(1.0, w[0] + move_call + move_raise)
 
         if street > 0:  # postflop
             if bot_seat == 1:  # out of position postflop
@@ -608,13 +631,12 @@ class Bot(LegacyBot):
         # main source of bb/100 variance against thinking opponents.
         if street > 0:
             remaining_stack = STACK - high_pos
-            spr = remaining_stack / pot_size if pot_size > 0 else 99.0
             if cost_pos > 0 and remaining_stack > 0:
                 # Fraction of remaining stack this call would commit
                 commit_fraction = cost_pos / remaining_stack
-                if commit_fraction > 0.25:  # committing >25% of stack
+                if commit_fraction > 0.15:  # committing >15% of stack
                     # Require equity roughly proportional to commitment depth
-                    required_equity = commit_fraction * 0.8
+                    required_equity = commit_fraction * 0.9
                     bucket_equity = 0.05 + 0.90 * (b / 9.0)
                     if bucket_equity < required_equity:
                         # Shift call mass to fold when under-equited for commitment
@@ -628,10 +650,102 @@ class Bot(LegacyBot):
                             w[1] = call_mass - move
                             w[0] = min(1.0, w[0] + move)
 
+        # River showdown value assessment: when facing a bet on the river,
+        # don't call with hands that can't win at showdown unless getting
+        # a price that makes it profitable. Thinking opponents value-bet
+        # the river; calling with weak equity just donates chips.
+        if street == 3 and cost_pos > 0:
+            bucket_equity = 0.05 + 0.90 * (b / 9.0)
+            # Showdown value threshold: hands below this equity can't win
+            # at showdown vs a thinking opponent's value range
+            sd_value_threshold = 0.05
+            if bucket_equity < sd_value_threshold:
+                # Very weak hand: fold most of the time when facing a bet
+                call_mass = w[1] if len(w) > 1 else 0.0
+                raise_mass = w[2:].sum() if len(w) > 2 else 0.0
+                fold_pressure = min(
+                    0.40,
+                    (sd_value_threshold - bucket_equity) / sd_value_threshold * 0.40,
+                )
+                move_call = min(fold_pressure * 0.9, call_mass)
+                move_raise = min(fold_pressure * 0.1, raise_mass)
+                if move_call > 0:
+                    w[1] = call_mass - move_call
+                if move_raise > 0 and raise_mass > 0:
+                    w[2:] = w[2:] - move_raise * (w[2:] / raise_mass)
+                if move_call > 0 or move_raise > 0:
+                    w[0] = min(1.0, w[0] + move_call + move_raise)
+            # Even with showdown value, if equity is below pot odds, fold more
+            pot_odds = cost_pos / (pot_size + cost_pos) if (pot_size + cost_pos) > 0 else 0.5
+            if bucket_equity < pot_odds - 0.05:
+                call_mass = w[1] if len(w) > 1 else 0.0
+                raise_mass = w[2:].sum() if len(w) > 2 else 0.0
+                equity_deficit = pot_odds - bucket_equity
+                fold_pressure = min(0.35, equity_deficit * 0.8)
+                move_call = min(fold_pressure * 0.9, call_mass)
+                move_raise = min(fold_pressure * 0.1, raise_mass)
+                if move_call > 0:
+                    w[1] = call_mass - move_call
+                if move_raise > 0 and raise_mass > 0:
+                    w[2:] = w[2:] - move_raise * (w[2:] / raise_mass)
+                if move_call > 0 or move_raise > 0:
+                    w[0] = min(1.0, w[0] + move_call + move_raise)
+
+        # Board texture adjustment: detect wet vs dry boards and adjust
+        # betting/calling frequency accordingly. Wet boards favor the
+        # preflop raiser (more equity realization), dry boards favor
+        # the defender (more made hands).
+        if street > 0:
+            board_cards = board  # tuple of community cards
+            board_suits = [c // 13 for c in board_cards]
+            board_ranks = sorted([c % 13 for c in board_cards])
+            suit_counts = {}
+            for suit in board_suits:
+                suit_counts[suit] = suit_counts.get(suit, 0) + 1
+            max_suit_count = max(suit_counts.values()) if suit_counts else 1
+            # Connected: max gap between consecutive ranks <= 2
+            is_connected = all(board_ranks[i+1] - board_ranks[i] <= 2 for i in range(len(board_ranks)-1))
+            # Paired board
+            is_paired = len(set(board_ranks)) < len(board_ranks)
+            wet_score = 0
+            if max_suit_count >= 3:
+                wet_score += 1  # flush draw possible
+            if is_connected:
+                wet_score += 1  # straight draw possible
+            if is_paired:
+                wet_score += 0  # paired board is tricky, neutral
+            is_wet = wet_score >= 1
+
+            if is_wet and street > 0:
+                # Wet board: bet more for protection when we have equity,
+                # call less when behind (opponent likely has draw)
+                if cost_pos > 0:
+                    # Facing a bet on wet board: tighten calling
+                    wet_fold_pressure = 0.10
+                    call_mass = w[1] if len(w) > 1 else 0.0
+                    raise_mass = w[2:].sum() if len(w) > 2 else 0.0
+                    move_call = min(wet_fold_pressure * 0.8, call_mass)
+                    move_raise = min(wet_fold_pressure * 0.2, raise_mass)
+                    if move_call > 0:
+                        w[1] = call_mass - move_call
+                    if move_raise > 0 and raise_mass > 0:
+                        w[2:] = w[2:] - move_raise * (w[2:] / raise_mass)
+                    if move_call > 0 or move_raise > 0:
+                        w[0] = min(1.0, w[0] + move_call + move_raise)
+                else:
+                    # First to act on wet board: bet more for protection
+                    bet_mass = w[2:].sum() if len(w) > 2 else 0.0
+                    if bet_mass > 0 and len(w) > 1:
+                        wet_bet_boost = 0.08
+                        move = min(wet_bet_boost, bet_mass)
+                        if move > 0:
+                            w[2:] = w[2:] + move * (w[2:] / bet_mass)
+                            w[0] = max(0.0, w[0] - move)
+
         # Opponent aggression adjustment: if the opponent bets/raises frequently
         # relative to how often they fold, they are aggression-prone. Tighten our
         # calling range against such opponents to avoid paying off their value bets.
-        if self.opp_bet_facing > 10:
+        if self.opp_bet_facing > 5:
             opp_aggression = (
                 self.opp_bet_facing - self.opp_bet_folded
             ) / self.opp_bet_facing
@@ -649,16 +763,32 @@ class Bot(LegacyBot):
                 if move_call > 0 or move_raise > 0:
                     w[0] = min(1.0, w[0] + move_call + move_raise)
 
+        # Calling-station / folder detection: track how often opponent folds
+        # to bets. Against calling stations (low fold rate), reduce bluffing
+        # and increase value betting. Against folders (high fold rate), bluff more.
+        caller_multiplier = 1.0
+        if self.opp_bet_facing > 5:
+            opp_fold_rate = self.opp_bet_folded / self.opp_bet_facing
+            if opp_fold_rate < 0.30:
+                caller_multiplier = 0.50  # calling station: moderately reduce bluffing
+            elif opp_fold_rate < 0.45:
+                caller_multiplier = 0.75  # somewhat sticky: slightly reduce bluffing
+            elif opp_fold_rate > 0.65:
+                caller_multiplier = 1.50  # folder: increase bluffing
+            elif opp_fold_rate > 0.50:
+                caller_multiplier = 1.20  # loose: slight increase in bluffing
+
         # Aggression boost: shift a small fraction of fold mass toward betting
         # when fold probability is high and betting actions are available.
         # Only when not facing a bet: calling/raising into aggression with weak
         # hands is how big pots are lost; initiating bets is where aggression wins.
-        # Scale aggression with hand strength (higher bucket = stronger hand).
+        # Scale aggression with hand strength (higher bucket = stronger hand)
+        # and opponent fold rate (more vs folders, less vs calling stations).
         xs3 = actions(s)
         cost3, _ = limits(s)
         if cost3 == 0 and len(xs3) >= 3 and w[0] > 0.05 and w[2:].sum() > 0:
             strength_factor = b / 9.0  # bucket 0-9, 0=weak, 9=strong
-            aggression = 0.03 * (0.2 + 0.8 * strength_factor)  # 0.6% to 3%
+            aggression = 0.03 * (0.15 + 0.85 * strength_factor) * caller_multiplier  # 0.45% to 3%, scaled by caller type
             move = min(aggression, w[0])
             if move > 0:
                 w[0] -= move
