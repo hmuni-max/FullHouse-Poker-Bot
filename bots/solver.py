@@ -606,7 +606,10 @@ class Bot(LegacyBot):
             if equity_deficit > 0.02:  # any equity below price is a leak
                 size_multiplier = min(1.0, cost2 / pot_size) if pot_size > 0 else 1.0
                 aggro_scale = 1.0 + (0.50 - opp_aggression)  # aggro→fold less, tight→fold more
-                fold_pressure = min(0.50, equity_deficit * size_multiplier * aggro_scale)
+                # Vs thinking/value opponents (we're losing showdowns), fold more when behind price.
+                sd_rate = self.showdown_wins / max(1, self.showdown_total)
+                showdown_scale = 1.0 + max(0.0, 0.40 - sd_rate) if sd_rate < 0.40 else 1.0
+                fold_pressure = min(0.50, equity_deficit * size_multiplier * aggro_scale * showdown_scale)
                 call_mass = w[1] if len(w) > 1 else 0.0
                 raise_mass = w[2:].sum() if len(w) > 2 else 0.0
                 move_call = min(fold_pressure * 0.8, call_mass)
@@ -654,6 +657,10 @@ class Bot(LegacyBot):
             # maniacs the floor drops to 0 so we defend liberally OOP instead
             # of folding.
             preflop_fold_pressure *= (1.0 + (0.50 - opp_aggression))
+            # Vs thinking/value preflop raisers (we're losing showdowns), defend less OOP.
+            sd_rate = self.showdown_wins / max(1, self.showdown_total)
+            if sd_rate < 0.40:
+                preflop_fold_pressure *= (1.0 + (0.40 - sd_rate))
             preflop_fold_pressure = max(0.0 if opp_aggression > 0.50 else 0.02, min(0.25, preflop_fold_pressure))
             call_mass = w[1] if len(w) > 1 else 0.0
             raise_mass = w[2:].sum() if len(w) > 2 else 0.0
@@ -672,7 +679,11 @@ class Bot(LegacyBot):
                     # Require stronger hands to call out of position.
                     # Shift call and raise mass to fold in proportion to bet size vs pot.
                     bet_to_pot = cost_pos / pot_size if pot_size > 0 else 1.0
-                    fold_pressure = min(0.25, bet_to_pot * 0.15 * (1.0 + (0.50 - opp_aggression)))
+                    # Vs thinking/value opponents (we're losing showdowns), fold more OOP vs bets.
+                    # Vs bluffy opponents (we're winning showdowns), call lighter.
+                    sd_rate = self.showdown_wins / max(1, self.showdown_total)
+                    showdown_scale = 1.0 + max(0.0, 0.40 - sd_rate) if sd_rate < 0.40 else 1.0
+                    fold_pressure = min(0.25, bet_to_pot * 0.15 * (1.0 + (0.50 - opp_aggression)) * showdown_scale)
                     call_mass = w[1] if len(w) > 1 else 0.0
                     raise_mass = w[2:].sum() if len(w) > 2 else 0.0
                     move_call = min(fold_pressure * 0.7, call_mass)
@@ -691,7 +702,7 @@ class Bot(LegacyBot):
                     bet_mass = w[2:].sum() if len(w) > 2 else 0.0
                     bucket_equity = 0.05 + 0.90 * (b / 9.0)
                     if bet_mass > 0 and len(w) > 1 and bucket_equity < 0.55:
-                        cbet_reduction = min(0.25, 0.12 * (1.0 + (0.50 - opp_aggression)))
+                        cbet_reduction = min(0.25, 0.12 * (1.0 + (opp_aggression - 0.50)))
                         move = min(cbet_reduction, bet_mass)
                         if move > 0:
                             w[2:] = w[2:] - move * (w[2:] / bet_mass)
@@ -747,6 +758,9 @@ class Bot(LegacyBot):
             sd_value_threshold = 0.20
             river_scale = 1.0 + (0.50 - opp_aggression)  # aggro→fold less, tight→fold more
             oop_scale = 1.25 if bot_seat == 1 else 1.0  # fold more OOP vs river bets
+            # Vs thinking/value opponents (we're losing showdowns), fold more to river bets.
+            sd_rate = self.showdown_wins / max(1, self.showdown_total)
+            showdown_scale = 1.0 + max(0.0, 0.40 - sd_rate) if sd_rate < 0.40 else 1.0
             if bucket_equity < sd_value_threshold:
                 # Very weak hand: fold most of the time when facing a bet.
                 # Fold less vs bluffy opponents (no over-fold vs bluffy
@@ -755,7 +769,7 @@ class Bot(LegacyBot):
                 raise_mass = w[2:].sum() if len(w) > 2 else 0.0
                 fold_pressure = min(
                     0.50,
-                    (sd_value_threshold - bucket_equity) / sd_value_threshold * 0.50 * river_scale * oop_scale,
+                    (sd_value_threshold - bucket_equity) / sd_value_threshold * 0.50 * river_scale * oop_scale * showdown_scale,
                 )
                 move_call = min(fold_pressure * 0.9, call_mass)
                 move_raise = min(fold_pressure * 0.1, raise_mass)
@@ -781,7 +795,7 @@ class Bot(LegacyBot):
                 call_mass = w[1] if len(w) > 1 else 0.0
                 raise_mass = w[2:].sum() if len(w) > 2 else 0.0
                 equity_deficit = call_bar - bucket_equity
-                fold_pressure = min(0.50, equity_deficit * 0.8 * river_scale * oop_scale)
+                fold_pressure = min(0.50, equity_deficit * 0.8 * river_scale * oop_scale * showdown_scale)
                 move_call = min(fold_pressure * 0.9, call_mass)
                 move_raise = min(fold_pressure * 0.1, raise_mass)
                 if move_call > 0:
