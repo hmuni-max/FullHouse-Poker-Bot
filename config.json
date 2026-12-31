@@ -66,8 +66,8 @@
     "continue_min": 0.59,
     "trap": 0.77,
     "decay": 0.995,
-    "safety_floor": 0.08,
-    "exploit_cap": 0.40
+    "safety_floor": 0.15,
+    "exploit_cap": 0.30
   },
   "evaluation": {
     "pairs": 100000,

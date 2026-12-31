@@ -1,0 +1,55 @@
+{
+  "n_deals": 300,
+  "results": [
+    {
+      "opp_k": 0,
+      "opp_name": "random",
+      "n_deals": 300,
+      "bb100": 549.8333333333333,
+      "win_rate": 30.666666666666664,
+      "seat0_total_bb": 1168.5,
+      "seat1_total_bb": 481.0,
+      "elapsed": 38.25917430000118
+    },
+    {
+      "opp_k": 1,
+      "opp_name": "passive (check/call)",
+      "n_deals": 300,
+      "bb100": 2241.8333333333335,
+      "win_rate": 68.33333333333333,
+      "seat0_total_bb": 2835.0,
+      "seat1_total_bb": 3890.5,
+      "elapsed": 250.70932219999668
+    },
+    {
+      "opp_k": 2,
+      "opp_name": "aggressive bettor",
+      "n_deals": 300,
+      "bb100": 1220.5,
+      "win_rate": 29.666666666666668,
+      "seat0_total_bb": 1658.0,
+      "seat1_total_bb": 2003.5,
+      "elapsed": 131.18117519999942
+    },
+    {
+      "opp_k": 3,
+      "opp_name": "equity-based bettor",
+      "n_deals": 300,
+      "bb100": 29.333333333333332,
+      "win_rate": 62.66666666666667,
+      "seat0_total_bb": 111.5,
+      "seat1_total_bb": -23.5,
+      "elapsed": 37.062912499997765
+    },
+    {
+      "opp_k": 4,
+      "opp_name": "conservative equity",
+      "n_deals": 300,
+      "bb100": 88.83333333333333,
+      "win_rate": 41.0,
+      "seat0_total_bb": 169.5,
+      "seat1_total_bb": 97.0,
+      "elapsed": 222.4486609000014
+    }
+  ]
+}
