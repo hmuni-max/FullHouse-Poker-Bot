@@ -15,8 +15,8 @@
       "hands_tied": 46,
       "seat0_total_bb": 298.5,
       "seat1_total_bb": 930.5,
-      "elapsed": 26.157603700001346,
-      "hands_per_sec": 22.937880964989507
+      "elapsed": 27.07474210000146,
+      "hands_per_sec": 22.160875910983016
     },
     {
       "opp_k": 1,
@@ -31,24 +31,24 @@
       "hands_tied": 44,
       "seat0_total_bb": 2446.0,
       "seat1_total_bb": 3755.0,
-      "elapsed": 123.36536790000173,
-      "hands_per_sec": 4.86360159430118
+      "elapsed": 128.49248769999758,
+      "hands_per_sec": 4.669533688232976
     },
     {
       "opp_k": 2,
       "opp_name": "aggressive bettor",
       "n_deals": 300,
       "seed_offset": 0,
-      "total_bb": 1425.0,
-      "bb100": 475.0,
-      "win_rate": 24.333333333333336,
-      "hands_won": 73,
-      "hands_lost": 221,
-      "hands_tied": 6,
-      "seat0_total_bb": 945.0,
-      "seat1_total_bb": 480.0,
-      "elapsed": 56.43178340000304,
-      "hands_per_sec": 10.632306190769219
+      "total_bb": 690.0,
+      "bb100": 229.99999999999997,
+      "win_rate": 22.0,
+      "hands_won": 66,
+      "hands_lost": 227,
+      "hands_tied": 7,
+      "seat0_total_bb": 470.0,
+      "seat1_total_bb": 220.0,
+      "elapsed": 58.552359699999215,
+      "hands_per_sec": 10.247238592503866
     },
     {
       "opp_k": 3,
@@ -63,8 +63,8 @@
       "hands_tied": 66,
       "seat0_total_bb": 779.5,
       "seat1_total_bb": 118.5,
-      "elapsed": 19.41750509999838,
-      "hands_per_sec": 30.89995325918828
+      "elapsed": 20.089431699998386,
+      "hands_per_sec": 29.866449631825486
     },
     {
       "opp_k": 4,
@@ -79,8 +79,8 @@
       "hands_tied": 43,
       "seat0_total_bb": 435.5,
       "seat1_total_bb": 450.0,
-      "elapsed": 94.68832439999824,
-      "hands_per_sec": 6.336578493726215
+      "elapsed": 98.00185920000149,
+      "hands_per_sec": 6.122332830191765
     }
   ]
 }

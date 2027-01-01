@@ -709,11 +709,38 @@ class Bot(LegacyBot):
             equity_deficit = pot_odds - bucket_equity
             if equity_deficit > 0.02:  # any equity below price is a leak
                 size_multiplier = min(1.0, cost2 / pot_size) if pot_size > 0 else 1.0
-                # Vs opponents who bet frequently with air we call lighter; vs
-                # value bettors who bet rarely we fold more. k=2 bets with
-                # everything (not just air), but calling light is still +EV
-                # because k=2 bluffs with a huge portion of their range.
-                aggro_scale = 1.0 + (0.50 - sess_bet_rate)
+                # Opponent tendency analysis: distinguish bluffers from value bettors vs maniacs.
+                # Bluffer = bets frequently AND folds frequently to our bets (high opp_fold_rate)
+                # Value bettor = bets selectively with strong hands AND rarely folds (low opp_fold_rate)
+                # Maniac = bets EVERY street (sess_bet_rate ≈ 1.0) with anything
+                #
+                # k=2 maniac: bets every street, rarely folds → call lighter
+                # k=3 equity bettor: bets strong hands selectively, rarely folds → fold more
+                # k=4 conservative equity: bets rare strong hands, rarely folds → fold more
+
+                # Opponent type classification for call/fold decisions:
+                # MANIAC: bets every street (sess_bet_rate > 0.8) with anything → call lighter
+                # VALUE BETTOR: bets selectively (sess_bet_rate 0.25-0.7) with strong hands,
+                #   rarely folds to our bets (opp_fold_rate < 0.5) → fold more
+                # BLUFFER: bets frequently AND folds frequently (high opp_fold_rate) → call lighter
+                # FOLDER: folds to our bets (opp_fold_rate > 0.7) → call lighter vs their bets
+                if sess_bet_rate > 0.80:
+                    # MANIAC: bets everything → call lighter
+                    aggro_scale = 0.40
+                elif sess_bet_rate > 0.25:
+                    # VALUE BETTOR: bets strong hands selectively → fold MORE
+                    aggro_scale = 5.0
+                    aggro_scale = max(1.0, min(4.0, aggro_scale))
+                elif sess_bet_rate > 0.10:
+                    # TIGHT VALUE BETTOR: very rare bets = very strong hands → fold a lot
+                    aggro_scale = 1.0 + (0.25 - sess_bet_rate) * 3.0
+                    aggro_scale = max(1.0, min(2.5, aggro_scale))
+                else:
+                    # Almost never bets → their bets are nuts → fold almost everything
+                    aggro_scale = 2.0
+                # DEBUG: print opponent model stats for debugging
+                if self._sess_opp_actions > 0 and self._sess_opp_actions % 10 == 0:
+                    print(f"DEBUG act: sess_bet_rate={sess_bet_rate:.3f}, opp_fold_rate={opp_fold_rate:.3f}, aggro_scale={aggro_scale:.3f}, cost2={cost2}")
                 # Vs thinking/value opponents (we're losing showdowns), fold more when behind price.
                 sd_rate = self.showdown_wins / max(1, self.showdown_total)
                 if self.showdown_total > 10:
@@ -769,7 +796,10 @@ class Bot(LegacyBot):
             # vs tight raisers fold more. opp_aggression gates the swing; vs
             # maniacs the floor drops to 0 so we defend liberally OOP instead
             # of folding.
-            preflop_fold_pressure *= (1.0 + (0.50 - sess_bet_rate))
+            # Preflop OOP fold pressure: value bettor (low opp_fold_rate) → fold more.
+            preflop_value_factor = 1.0 + max(0.0, 0.40 - opp_fold_rate) * 0.8   # up to 1.32
+            preflop_bet_rate_factor = max(0.75, 1.0 + (0.50 - sess_bet_rate) * 0.5)
+            preflop_fold_pressure *= preflop_value_factor * preflop_bet_rate_factor
             # Vs thinking/value preflop raisers (we're losing showdowns), defend less OOP.
             # Only when we have a meaningful showdown sample — otherwise sd_rate = 0.0
             # falsely triggers "we're losing showdowns" and makes us over-fold vs bluffers.
@@ -806,7 +836,10 @@ class Bot(LegacyBot):
                         showdown_scale = 1.0
                     # Against a maniac who bets with air, call lighter OOP — reduce folding.
                     # Strong reduction is safe: within_hand_maniac rarely fires for non-maniacs.
-                    fold_pressure = min(0.25, bet_to_pot * 0.15 * (1.0 + (0.50 - sess_bet_rate)) * showdown_scale)
+                    # OOP postflop facing a bet: value bettor → fold more.
+                    oop_river_value_factor = 1.0 + max(0.0, 0.40 - opp_fold_rate) * 0.5   # up to 1.20
+                    oop_river_bet_rate_factor = max(0.75, 1.0 + (0.50 - sess_bet_rate) * 0.5)
+                    fold_pressure = min(0.25, bet_to_pot * 0.15 * oop_river_value_factor * oop_river_bet_rate_factor * showdown_scale)
                     call_mass = w[1] if len(w) > 1 else 0.0
                     raise_mass = w[2:].sum() if len(w) > 2 else 0.0
                     move_call = min(fold_pressure * 0.7, call_mass)
@@ -859,12 +892,15 @@ class Bot(LegacyBot):
                         # all call mass — hopeless equity vs a commitment jam should
                         # fold, not be capped at 40%. Against a maniac who over-bets
                         # with anything, barely fold — they are not value-betting.
-                        # Vs a value bettor (low sess_bet_rate), fold nearly all
+                        # Vs a value bettor (rarely folds to our bets), fold nearly all
                         # call mass when under-equity — their bets are strong.
+                        # Vs a maniac (over-bets with air), barely fold.
                         call_mass = w[1] if len(w) > 1 else 0.0
+                        spr_value_factor = 1.0 + max(0.0, 0.50 - opp_fold_rate) * 1.0   # up to 1.50
+                        spr_maniac_factor = 0.40 if maniac else 1.0
                         fold_pressure = min(
                             0.90,
-                            (required_equity - bucket_equity) * 1.0 * (0.40 if maniac else 1.0),
+                            (required_equity - bucket_equity) * spr_value_factor * spr_maniac_factor,
                         )
                         move = min(fold_pressure, call_mass)
                         if move > 0:
@@ -882,7 +918,12 @@ class Bot(LegacyBot):
             # buckets (bucket 0 ≈ 5%, bucket 1 ≈ 15%) have no showdown
             # value and should fold to a river bet.
             sd_value_threshold = 0.20
-            river_scale = 1.0 + (0.50 - sess_bet_rate)  # bets often→fold less; bets rarely→fold more
+            # river_scale: how much to scale river fold pressure.
+            # Value bettor (low opp_fold_rate) → fold more. Bluffer (high opp_fold_rate) → fold less.
+            river_value_factor = 1.0 + max(0.0, 0.50 - opp_fold_rate) * 1.0   # up to 1.50
+            river_bluff_factor = 1.0 - max(0.0, opp_fold_rate - 0.70) * 0.5    # 0.50-1.00
+            river_scale = river_value_factor * river_bluff_factor * max(0.75, 1.0 + (0.50 - sess_bet_rate) * 0.5)
+            river_scale = max(0.50, min(2.0, river_scale))
             oop_scale = 1.25 if bot_seat == 1 else 1.0  # fold more OOP vs river bets
             # Vs thinking/value opponents (we're losing showdowns), fold more to river bets.
             sd_rate = self.showdown_wins / max(1, self.showdown_total)
@@ -916,11 +957,14 @@ class Bot(LegacyBot):
             # wrong); vs bluffy opponents call lighter so we do not over-fold
             # vs bluffy river bettors.
             pot_odds = cost_pos / (pot_size + cost_pos) if (pot_size + cost_pos) > 0 else 0.5
-            # Opponent-adaptive call bar: default opp_aggression = 0.50 keeps
-            # today's bar (pot_odds - 0.05); bluffy opp lowers it (call
-            # lighter), tight/value opp raises it (fold more).
-            call_bar = pot_odds - (0.05 + (sess_bet_rate - 0.50) * 0.20)
-            call_bar = max(0.10, min(0.60, call_bar))
+            # Opponent-adaptive call bar: default pot_odds - 0.05.
+            # Value bettor (bets strong hands, rarely folds to our bets):
+            # raise call bar → fold more. Bluffer (bets with air, folds often):
+            # lower call bar → call lighter.
+            bet_rate_adjust = (0.50 - sess_bet_rate) * 1.0   # +0.50 if never bets, -0.50 if always bets
+            fold_rate_adjust = (0.50 - opp_fold_rate) * 1.0   # +0.50 if never folds, -0.50 if always folds
+            call_bar = pot_odds - 0.05 + bet_rate_adjust + fold_rate_adjust
+            call_bar = max(0.10, min(0.70, call_bar))
             if bucket_equity < call_bar:
                 call_mass = w[1] if len(w) > 1 else 0.0
                 raise_mass = w[2:].sum() if len(w) > 2 else 0.0
@@ -1041,7 +1085,9 @@ class Bot(LegacyBot):
                 # hands still bet very little; this mainly increases value bets.
                 caller_multiplier = 1.15  # calling station: bet more for value
             elif opp_fold_rate < 0.40:
-                caller_multiplier = 0.95  # loose-passive: slight bluff trim (calls 60-75%)
+                # Loose-passive caller: calls with decent equity, so value bet
+                # more. Slight bluff trim but keep value betting high.
+                caller_multiplier = 1.05  # slight value-bet increase vs loose callers
             elif opp_fold_rate > 0.65:
                 caller_multiplier = 1.60  # folder: aggressively increase bluffing
             elif opp_fold_rate > 0.50:
